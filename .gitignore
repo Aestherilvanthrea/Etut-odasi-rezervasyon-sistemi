@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+*.cache
+*firebase-adminsdk*.json
+appsettings.Development.json
+Server/appsettings.Development.json

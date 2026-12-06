@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: studyroom-api
+    runtime: docker
+    rootDir: Server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false

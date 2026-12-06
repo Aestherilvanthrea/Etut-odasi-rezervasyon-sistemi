@@ -1,0 +1,84 @@
+@page "/register"
+@using StudyRoomReservation.Client.Services
+@inject FirebaseAuthService AuthService
+
+<h3>Student Registration</h3>
+
+<div>
+    <label>Email</label>
+    <input type="email" @bind="email" />
+</div>
+
+<div>
+    <label>Password</label>
+    <input type="password" @bind="password" />
+</div>
+
+<div>
+    <label>TC Kimlik No</label>
+    <input @bind="tcKimlikNo" />
+</div>
+
+<div>
+    <label>Full Name</label>
+    <input @bind="adSoyad" />
+</div>
+
+<div>
+    <label>Student Number</label>
+    <input @bind="ogrenciNo" />
+</div>
+
+<div>
+    <label>Room Number</label>
+    <input @bind="odaNo" />
+</div>
+
+<button @onclick="SubmitRegistration">Register</button>
+
+<p>@message</p>
+
+@code {
+    private string email = "";
+    private string password = "";
+    private string tcKimlikNo = "";
+    private string adSoyad = "";
+    private string ogrenciNo = "";
+    private string odaNo = "";
+
+    private string message = "";
+
+    private async Task SubmitRegistration()
+    {
+        try
+        {
+            message = "Creating account...";
+
+            // Create the Firebase Authentication account.
+            var result = await AuthService.RegisterAsync(email, password);
+
+            // Retrieve the Firebase ID token.
+            var idToken = result.GetProperty("idToken").GetString();
+
+            if (string.IsNullOrEmpty(idToken))
+                throw new Exception("Firebase did not return an ID token.");
+
+            message = "Saving student information...";
+
+            // Save the student profile in Firestore through the Server API.
+            var response = await AuthService.CompleteStudentRegistrationAsync(
+                idToken,
+                tcKimlikNo,
+                adSoyad,
+                ogrenciNo,
+                odaNo
+            );
+
+            message = response;
+        }
+        catch (Exception ex)
+        {
+            message = ex.Message;
+        }
+    }
+}
