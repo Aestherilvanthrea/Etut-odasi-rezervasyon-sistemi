@@ -5,4 +5,7 @@
   <Folder Name="/Server/">
     <Project Path="Server/StudyRoomReservation.Server.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/StudyRoomReservation.Tests/StudyRoomReservation.Tests.csproj" />
+  </Folder>
 </Solution>
