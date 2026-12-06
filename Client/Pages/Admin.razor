@@ -1,0 +1,548 @@
+@page "/admin"
+@inject StudyRoomApiService Api
+@inject AuthStateService AuthState
+
+<PageTitle>Admin Panel - Study Room Reservation</PageTitle>
+
+<h3>Admin Dashboard</h3>
+
+@if (!AuthState.IsAuthenticated)
+{
+    <div class="alert alert-warning">Please <a href="login">sign in</a> as an administrator.</div>
+}
+else if (!AuthState.IsAdmin)
+{
+    <div class="alert alert-danger">Access denied. Administrator role is required.</div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success">@successMessage</div>
+    }
+
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "salons" ? "active" : "")" @onclick='() => activeTab = "salons"'>Salons &amp; Desks</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "sessions" ? "active" : "")" @onclick='() => activeTab = "sessions"'>Sessions</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "students" ? "active" : "")" @onclick='() => activeTab = "students"'>Students</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "faults" ? "active" : "")" @onclick='() => activeTab = "faults"'>Faults &amp; Announcements</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "settings" ? "active" : "")" @onclick='() => activeTab = "settings"'>Settings &amp; Reports</button>
+        </li>
+    </ul>
+
+    @if (activeTab == "salons")
+    {
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header fw-semibold">Add New Salon</div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <label class="form-label">Salon Name</label>
+                            <input class="form-control" @bind="newSalon.SalonAdi" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Block / Floor</label>
+                            <input class="form-control" @bind="newSalon.BlokKat" />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col">
+                                <label class="form-label">Open</label>
+                                <input class="form-control" @bind="newSalon.AcilisSaati" />
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Close</label>
+                                <input class="form-control" @bind="newSalon.KapanisSaati" />
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Capacity</label>
+                                <input type="number" class="form-control" @bind="newSalon.ToplamKapasite" />
+                            </div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="chkSilent" @bind="newSalon.SessizSalonMu" />
+                            <label class="form-check-label" for="chkSilent">Silent Salon</label>
+                        </div>
+                        <button class="btn btn-primary btn-sm" @onclick="CreateSalonAsync" disabled="@isBusy">Create Salon</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header fw-semibold">Existing Salons</div>
+                    <div class="card-body">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Block</th>
+                                    <th>Hours</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in salons)
+                                {
+                                    <tr>
+                                        <td>@s.SalonAdi</td>
+                                        <td>@s.BlokKat</td>
+                                        <td>@s.AcilisSaati - @s.KapanisSaati</td>
+                                        <td class="d-flex gap-1">
+                                            <button class="btn btn-outline-primary btn-sm" @onclick="() => LoadSalonDesksAsync(s.Id)">Desks</button>
+                                            <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteSalonAsync(s.Id)" disabled="@isBusy">Delete</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(manageSalonId))
+        {
+            <div class="card mt-4">
+                <div class="card-header fw-semibold">Manage Desks for Salon @manageSalonId</div>
+                <div class="card-body">
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Desk Code</label>
+                            <input class="form-control" @bind="newDesk.MasaKodu" placeholder="e.g., M-01" />
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="ndPriz" @bind="newDesk.PrizVarMi" />
+                                <label class="form-check-label" for="ndPriz">Power</label>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="ndCam" @bind="newDesk.CamKenariMi" />
+                                <label class="form-check-label" for="ndCam">Window</label>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="ndGrup" @bind="newDesk.GrupMasasiMi" />
+                                <label class="form-check-label" for="ndGrup">Group</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-success btn-sm w-100" @onclick="CreateDeskAsync" disabled="@isBusy">+ Add Desk</button>
+                        </div>
+                    </div>
+
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>QR</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in salonDesks)
+                            {
+                                <tr>
+                                    <td>@d.MasaKodu</td>
+                                    <td><code>@d.QrKodEtiketi</code></td>
+                                    <td><span class="badge @(d.Durum == "BAKIMDA" ? "bg-secondary" : "bg-success")">@d.Durum</span></td>
+                                    <td class="d-flex gap-1">
+                                        <button class="btn btn-outline-warning btn-sm" @onclick="() => ToggleDeskMaintenanceAsync(d)" disabled="@isBusy">
+                                            @(d.Durum == "BAKIMDA" ? "Set Available" : "Set Maintenance")
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteDeskAsync(d.Id)" disabled="@isBusy">Delete</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+    else if (activeTab == "sessions")
+    {
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header fw-semibold">Add Session</div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <label class="form-label">Name</label>
+                            <input class="form-control" @bind="newSession.SeansAdi" placeholder="Morning" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Start Time</label>
+                            <input class="form-control" @bind="newSession.BaslangicSaati" placeholder="09:00" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">End Time</label>
+                            <input class="form-control" @bind="newSession.BitisSaati" placeholder="12:00" />
+                        </div>
+                        <button class="btn btn-primary btn-sm" @onclick="CreateSessionAsync" disabled="@isBusy">Create Session</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <table class="table table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in sessions)
+                        {
+                            <tr>
+                                <td>@s.SeansAdi</td>
+                                <td>@s.BaslangicSaati</td>
+                                <td>@s.BitisSaati</td>
+                                <td>
+                                    @if (s.Id != null)
+                                    {
+                                        <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteSessionAsync(s.Id)" disabled="@isBusy">Delete</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (activeTab == "students")
+    {
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Student No</th>
+                        <th>Room</th>
+                        <th>Quotas (D/W)</th>
+                        <th>Penalty</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var st in students)
+                    {
+                        <tr>
+                            <td>@st.AdSoyad</td>
+                            <td>@st.Email</td>
+                            <td>@st.OgrenciNo</td>
+                            <td>@st.OdaNo</td>
+                            <td>@st.GunlukKalanKota / @st.HaftalikKalanKota</td>
+                            <td>
+                                <span class="badge @(st.ToplamCezaPuani > 0 ? "bg-danger" : "bg-success")">@st.ToplamCezaPuani</span>
+                            </td>
+                            <td>
+                                @if (st.Id != null)
+                                {
+                                    <button class="btn btn-outline-success btn-sm" @onclick="() => ClearStudentPenaltyAsync(st.Id)" disabled="@isBusy">
+                                        Reset Penalty &amp; Unsuspend
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (activeTab == "faults")
+    {
+        <div class="row g-4">
+            <div class="col-md-6">
+                <h5>Fault Reports</h5>
+                @if (faults.Count == 0)
+                {
+                    <div class="alert alert-info">No fault reports.</div>
+                }
+                else
+                {
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Desk</th>
+                                <th>Description</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var f in faults)
+                            {
+                                <tr>
+                                    <td><code>@f.MasaId</code></td>
+                                    <td>@f.Aciklama</td>
+                                    <td><span class="badge @(f.Durum == "ACIK" ? "bg-warning text-dark" : "bg-success")">@f.Durum</span></td>
+                                    <td>
+                                        @if (f.Durum == "ACIK" && f.Id != null)
+                                        {
+                                            <button class="btn btn-success btn-sm" @onclick="() => ResolveFaultAsync(f.Id)" disabled="@isBusy">Resolve</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+
+            <div class="col-md-6">
+                <h5>Announcements</h5>
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <label class="form-label">Title</label>
+                            <input class="form-control" @bind="newAnnouncement.Baslik" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Content</label>
+                            <textarea class="form-control" rows="2" @bind="newAnnouncement.Icerik"></textarea>
+                        </div>
+                        <button class="btn btn-primary btn-sm" @onclick="CreateAnnouncementAsync" disabled="@isBusy">Publish Announcement</button>
+                    </div>
+                </div>
+
+                @foreach (var a in announcements)
+                {
+                    <div class="card mb-2">
+                        <div class="card-body py-2 d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>@a.Baslik</strong>
+                                <div class="small text-muted">@a.Icerik</div>
+                            </div>
+                            @if (a.Id != null)
+                            {
+                                <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAnnouncementAsync(a.Id)" disabled="@isBusy">Delete</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else if (activeTab == "settings")
+    {
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header fw-semibold">System Settings</div>
+                    <div class="card-body">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Daily Quota</label>
+                                <input type="number" class="form-control" @bind="settings.GunlukRezervasyonKotasi" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Weekly Quota</label>
+                                <input type="number" class="form-control" @bind="settings.HaftalikRezervasyonKotasi" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Lock Seconds</label>
+                                <input type="number" class="form-control" @bind="settings.KilitSuresiSaniye" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Check-In Tolerance (min)</label>
+                                <input type="number" class="form-control" @bind="settings.CheckinToleransDakika" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Cancel Limit (min)</label>
+                                <input type="number" class="form-control" @bind="settings.IptalSinirDakika" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Dorm Wi-Fi SSID</label>
+                                <input class="form-control" @bind="settings.YurtWifiSsid" />
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm mt-3" @onclick="SaveSettingsAsync" disabled="@isBusy">Save Settings</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card mb-3">
+                    <div class="card-header fw-semibold">Occupancy Report</div>
+                    <div class="card-body">
+                        @if (report != null)
+                        {
+                            <p><strong>Total Reservations:</strong> @report.ToplamRezervasyon</p>
+                            <p><strong>Completed / Active:</strong> @report.TamamlananVeyaAktif</p>
+                            <p><strong>Pending Confirmed:</strong> @report.BekleyenOnayli</p>
+                            <p><strong>No-Show:</strong> @report.NoShowSayisi (@report.NoShowOraniYuzde%)</p>
+                            <p class="mb-0"><strong>Cancelled:</strong> @report.IptalSayisi</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-warning btn-sm" @onclick="RunNoShowAsync" disabled="@isBusy">Run No-Show Check</button>
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="SeedDbAsync" disabled="@isBusy">Seed Database</button>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private string activeTab = "salons";
+    private bool isBusy;
+    private string? errorMessage;
+    private string? successMessage;
+
+    private List<SalonSummaryDto> salons = new();
+    private List<DeskStatusDto> salonDesks = new();
+    private List<SeansDto> sessions = new();
+    private List<AdminStudentDto> students = new();
+    private List<ArizaBildirimiDto> faults = new();
+    private List<DuyuruDto> announcements = new();
+    private SistemAyarlariDto settings = new();
+    private OccupancyReportDto? report;
+
+    private string manageSalonId = "";
+    private SalonInputModel newSalon = new();
+    private DeskInputModel newDesk = new();
+    private SessionInputModel newSession = new();
+    private CreateAnnouncementRequest newAnnouncement = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.InitializeAsync();
+        if (AuthState.IsAuthenticated && AuthState.IsAdmin)
+        {
+            await LoadAllAdminDataAsync();
+        }
+    }
+
+    private async Task LoadAllAdminDataAsync()
+    {
+        errorMessage = null;
+        try
+        {
+            salons = await Api.GetSalonsAsync();
+            sessions = await Api.GetSessionsAsync();
+            students = await Api.GetStudentsAsync();
+            faults = await Api.GetFaultsAsync();
+            announcements = await Api.GetAnnouncementsAsync();
+            settings = await Api.GetSettingsAsync();
+            report = await Api.GetOccupancyReportAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task RunAdminAction(Func<Task<ApiMessageResponse>> action, Func<Task>? reload = null)
+    {
+        errorMessage = null;
+        successMessage = null;
+        isBusy = true;
+        try
+        {
+            var res = await action();
+            successMessage = res.Message ?? "Done.";
+            if (reload != null) await reload();
+            else await LoadAllAdminDataAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task CreateSalonAsync() => await RunAdminAction(async () =>
+    {
+        var r = await Api.CreateSalonAsync(newSalon);
+        newSalon = new SalonInputModel();
+        return r;
+    });
+
+    private async Task DeleteSalonAsync(string id) => await RunAdminAction(() => Api.DeleteSalonAsync(id));
+
+    private async Task LoadSalonDesksAsync(string salonId)
+    {
+        manageSalonId = salonId;
+        newDesk.SalonId = salonId;
+        salonDesks = await Api.GetDesksAsync(salonId);
+    }
+
+    private async Task CreateDeskAsync()
+    {
+        newDesk.SalonId = manageSalonId;
+        await RunAdminAction(async () =>
+        {
+            var r = await Api.CreateDeskAsync(newDesk);
+            newDesk = new DeskInputModel { SalonId = manageSalonId };
+            return r;
+        }, () => LoadSalonDesksAsync(manageSalonId));
+    }
+
+    private async Task DeleteDeskAsync(string id) =>
+        await RunAdminAction(() => Api.DeleteDeskAsync(id), () => LoadSalonDesksAsync(manageSalonId));
+
+    private async Task ToggleDeskMaintenanceAsync(DeskStatusDto desk)
+    {
+        var next = desk.Durum == "BAKIMDA" ? "BOS" : "BAKIMDA";
+        await RunAdminAction(
+            () => Api.UpdateDeskStatusAsync(desk.Id, new UpdateDeskStatusRequest { YeniDurum = next }),
+            () => LoadSalonDesksAsync(manageSalonId));
+    }
+
+    private async Task CreateSessionAsync() => await RunAdminAction(async () =>
+    {
+        var r = await Api.CreateSessionAsync(newSession);
+        newSession = new SessionInputModel();
+        return r;
+    });
+
+    private async Task DeleteSessionAsync(string id) => await RunAdminAction(() => Api.DeleteSessionAsync(id));
+
+    private async Task ClearStudentPenaltyAsync(string id) =>
+        await RunAdminAction(() => Api.UpdateStudentPenaltyAsync(id, new UpdatePenaltyRequest
+        {
+            ToplamCezaPuani = 0,
+            AskiyiKaldir = true
+        }));
+
+    private async Task ResolveFaultAsync(string id) => await RunAdminAction(() => Api.ResolveFaultAsync(id));
+
+    private async Task CreateAnnouncementAsync() => await RunAdminAction(async () =>
+    {
+        var r = await Api.CreateAnnouncementAsync(newAnnouncement);
+        newAnnouncement = new CreateAnnouncementRequest();
+        return r;
+    });
+
+    private async Task DeleteAnnouncementAsync(string id) => await RunAdminAction(() => Api.DeleteAnnouncementAsync(id));
+    private async Task SaveSettingsAsync() => await RunAdminAction(() => Api.UpdateSettingsAsync(settings));
+    private async Task RunNoShowAsync() => await RunAdminAction(() => Api.RunNoShowCheckAsync());
+    private async Task SeedDbAsync() => await RunAdminAction(() => Api.SeedDatabaseAsync());
+}

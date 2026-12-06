@@ -1,0 +1,427 @@
+@page "/salons"
+@inject StudyRoomApiService Api
+@inject AuthStateService AuthState
+
+<PageTitle>Salons &amp; Desks - Study Room Reservation</PageTitle>
+
+<h3>Study Salons &amp; Desk Booking</h3>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Date</label>
+                <input type="date" class="form-control" value="@selectedDate" @onchange="OnDateChanged" />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Session</label>
+                <select class="form-select" value="@selectedSessionId" @onchange="OnSessionChanged">
+                    @foreach (var s in sessions)
+                    {
+                        <option value="@s.Id">@s.SeansAdi (@s.BaslangicSaati - @s.BitisSaati)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-outline-primary w-100" @onclick="LoadSalonsAsync" disabled="@isLoading">
+                    Refresh
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+@if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (activeLock != null && lockedDesk != null)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <strong>Desk @lockedDesk.MasaKodu locked!</strong>
+            @activeLock.Message (Expires: @activeLock.ExpiresAt.ToLocalTime().ToString("HH:mm:ss"))
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-success btn-sm" @onclick="ConfirmLockAsync" disabled="@isSubmitting">
+                Confirm Reservation
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="ClearLock">
+                Dismiss
+            </button>
+        </div>
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading salons...</p>
+}
+else if (salons.Count == 0)
+{
+    <div class="alert alert-info">No salons found.</div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        @foreach (var salon in salons)
+        {
+            var isSelected = selectedSalon?.Id == salon.Id;
+            <div class="col-md-4">
+                <div class="card h-100 @(isSelected ? "border-primary shadow" : "shadow-sm")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h5 class="card-title mb-1">@salon.SalonAdi</h5>
+                            @if (salon.SessizSalonMu)
+                            {
+                                <span class="badge bg-info text-dark">Silent</span>
+                            }
+                        </div>
+                        <p class="text-muted small mb-2">@salon.BlokKat • @salon.AcilisSaati - @salon.KapanisSaati</p>
+                        <div class="small mb-3">
+                            <span class="badge bg-success me-1">Free: @salon.BosMasaSayisi</span>
+                            <span class="badge bg-danger me-1">Busy: @salon.DoluMasaSayisi</span>
+                            <span class="badge bg-secondary">Maint: @salon.BakimdaMasaSayisi</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 8px;">
+                            <div class="progress-bar" style="width: @salon.DolulukOrani%"></div>
+                        </div>
+                        <button class="btn @(isSelected ? "btn-primary" : "btn-outline-primary") w-100 btn-sm"
+                                @onclick="() => SelectSalonAsync(salon)">
+                            @(isSelected ? "Viewing Desks" : "View Desks")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (selectedSalon != null)
+{
+    <div class="card shadow-sm">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">Desks in @selectedSalon.SalonAdi</span>
+            <div class="d-flex flex-wrap gap-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkPriz" checked="@filterPriz" @onchange="TogglePriz" />
+                    <label class="form-check-label" for="chkPriz">Power Outlet</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkWindow" checked="@filterWindow" @onchange="ToggleWindow" />
+                    <label class="form-check-label" for="chkWindow">Window</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkGroup" checked="@filterGroup" @onchange="ToggleGroup" />
+                    <label class="form-check-label" for="chkGroup">Group Desk</label>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (isLoadingDesks)
+            {
+                <p>Loading desks...</p>
+            }
+            else if (desks.Count == 0)
+            {
+                <div class="alert alert-info mb-0">No desks match the selected filters.</div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var desk in desks)
+                    {
+                        var badgeClass = desk.Durum switch
+                        {
+                            "BOS" => "bg-success",
+                            "REZERVE" => "bg-warning text-dark",
+                            "KULLANIMDA" => "bg-danger",
+                            "GECICI_KILITLI" => "bg-info text-dark",
+                            _ => "bg-secondary"
+                        };
+
+                        <div class="col-sm-6 col-md-4 col-lg-3">
+                            <div class="card h-100">
+                                <div class="card-body d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <h6 class="mb-0 fw-bold">@desk.MasaKodu</h6>
+                                            <span class="badge @badgeClass">@desk.Durum</span>
+                                        </div>
+                                        <div class="small text-muted mb-2">
+                                            @if (desk.PrizVarMi) { <span class="me-2">⚡ Power</span> }
+                                            @if (desk.CamKenariMi) { <span class="me-2">🪟 Window</span> }
+                                            @if (desk.GrupMasasiMi) { <span>👥 Group</span> }
+                                        </div>
+                                        <div class="small text-muted mb-2">
+                                            QR: <code>@desk.QrKodEtiketi</code>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex flex-column gap-1 mt-2">
+                                        @if (desk.Durum == "BOS")
+                                        {
+                                            @if (AuthState.IsAuthenticated)
+                                            {
+                                                <button class="btn btn-primary btn-sm"
+                                                        @onclick="() => LockDeskAsync(desk)"
+                                                        disabled="@isSubmitting">
+                                                    Lock &amp; Reserve
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a class="btn btn-outline-primary btn-sm" href="login">Sign in to Book</a>
+                                            }
+                                        }
+                                        @if (AuthState.IsAuthenticated)
+                                        {
+                                            <button class="btn btn-outline-secondary btn-sm"
+                                                    @onclick="() => StartFaultReport(desk)">
+                                                Report Fault
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (faultDesk != null)
+{
+    <div class="card mt-4 border-warning">
+        <div class="card-header fw-semibold">Report Fault for Desk @faultDesk.MasaKodu</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" rows="2" @bind="faultDescription"
+                          placeholder="e.g., Power outlet is not working"></textarea>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-warning btn-sm" @onclick="SubmitFaultReportAsync" disabled="@isSubmitting">
+                    Submit Report
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="() => faultDesk = null">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<SeansDto> sessions = new();
+    private List<SalonSummaryDto> salons = new();
+    private List<DeskStatusDto> desks = new();
+
+    private string selectedDate = DateTime.Today.ToString("yyyy-MM-dd");
+    private string selectedSessionId = "";
+    private SalonSummaryDto? selectedSalon;
+
+    private bool filterPriz;
+    private bool filterWindow;
+    private bool filterGroup;
+
+    private LockDeskResponse? activeLock;
+    private DeskStatusDto? lockedDesk;
+
+    private DeskStatusDto? faultDesk;
+    private string faultDescription = "";
+
+    private bool isLoading = true;
+    private bool isLoadingDesks;
+    private bool isSubmitting;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.InitializeAsync();
+        try
+        {
+            sessions = await Api.GetSessionsAsync();
+            if (sessions.Count > 0)
+            {
+                selectedSessionId = sessions[0].Id ?? "";
+            }
+            await LoadSalonsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadSalonsAsync()
+    {
+        errorMessage = null;
+        isLoading = true;
+        try
+        {
+            salons = await Api.GetSalonsAsync(selectedDate, selectedSessionId);
+            if (selectedSalon != null)
+            {
+                selectedSalon = salons.FirstOrDefault(s => s.Id == selectedSalon.Id);
+                if (selectedSalon != null)
+                    await LoadDesksAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SelectSalonAsync(SalonSummaryDto salon)
+    {
+        selectedSalon = salon;
+        await LoadDesksAsync();
+    }
+
+    private async Task LoadDesksAsync()
+    {
+        if (selectedSalon == null) return;
+        isLoadingDesks = true;
+        errorMessage = null;
+        try
+        {
+            desks = await Api.GetDesksAsync(
+                selectedSalon.Id,
+                selectedSessionId,
+                selectedDate,
+                filterPriz ? true : null,
+                filterWindow ? true : null,
+                filterGroup ? true : null);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoadingDesks = false;
+        }
+    }
+
+    private async Task OnDateChanged(ChangeEventArgs e)
+    {
+        selectedDate = e.Value?.ToString() ?? DateTime.Today.ToString("yyyy-MM-dd");
+        await LoadSalonsAsync();
+    }
+
+    private async Task OnSessionChanged(ChangeEventArgs e)
+    {
+        selectedSessionId = e.Value?.ToString() ?? "";
+        await LoadSalonsAsync();
+    }
+
+    private async Task TogglePriz(ChangeEventArgs e) { filterPriz = (bool)(e.Value ?? false); await LoadDesksAsync(); }
+    private async Task ToggleWindow(ChangeEventArgs e) { filterWindow = (bool)(e.Value ?? false); await LoadDesksAsync(); }
+    private async Task ToggleGroup(ChangeEventArgs e) { filterGroup = (bool)(e.Value ?? false); await LoadDesksAsync(); }
+
+    private async Task LockDeskAsync(DeskStatusDto desk)
+    {
+        errorMessage = null;
+        successMessage = null;
+        isSubmitting = true;
+        try
+        {
+            activeLock = await Api.LockDeskAsync(new LockDeskRequest
+            {
+                MasaId = desk.Id,
+                SeansId = selectedSessionId,
+                Tarih = selectedDate
+            });
+            lockedDesk = desk;
+            await LoadDesksAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task ConfirmLockAsync()
+    {
+        if (activeLock == null || lockedDesk == null) return;
+        errorMessage = null;
+        successMessage = null;
+        isSubmitting = true;
+        try
+        {
+            var res = await Api.ConfirmReservationAsync(new ConfirmReservationRequest
+            {
+                KilitToken = activeLock.KilitToken,
+                MasaId = lockedDesk.Id,
+                SeansId = selectedSessionId,
+                Tarih = selectedDate
+            });
+            successMessage = res.Message ?? "Reservation confirmed!";
+            ClearLock();
+            await LoadSalonsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void ClearLock()
+    {
+        activeLock = null;
+        lockedDesk = null;
+    }
+
+    private void StartFaultReport(DeskStatusDto desk)
+    {
+        faultDesk = desk;
+        faultDescription = "";
+    }
+
+    private async Task SubmitFaultReportAsync()
+    {
+        if (faultDesk == null) return;
+        errorMessage = null;
+        successMessage = null;
+        isSubmitting = true;
+        try
+        {
+            var res = await Api.ReportFaultAsync(faultDesk.Id, new ReportFaultRequest { Aciklama = faultDescription });
+            successMessage = res.Message ?? "Fault report submitted.";
+            faultDesk = null;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

@@ -14,5 +14,7 @@ builder.Services.AddScoped(sp => new HttpClient
 });
 
 builder.Services.AddScoped<FirebaseAuthService>();
+builder.Services.AddScoped<AuthStateService>();
+builder.Services.AddScoped<StudyRoomApiService>();
 
 await builder.Build().RunAsync();

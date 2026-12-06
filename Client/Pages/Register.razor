@@ -1,42 +1,63 @@
 @page "/register"
-@using StudyRoomReservation.Client.Services
 @inject FirebaseAuthService AuthService
+@inject AuthStateService AuthState
+@inject NavigationManager Nav
 
-<h3>Student Registration</h3>
+<PageTitle>Register - Study Room Reservation</PageTitle>
 
-<div>
-    <label>Email</label>
-    <input type="email" @bind="email" />
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="card-title mb-3">Student Registration</h3>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+                @if (!string.IsNullOrEmpty(statusMessage))
+                {
+                    <div class="alert alert-info">@statusMessage</div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" @bind="email" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" @bind="password" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Full Name</label>
+                        <input class="form-control" @bind="adSoyad" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">TC Kimlik No</label>
+                        <input class="form-control" @bind="tcKimlikNo" maxlength="11" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Student Number</label>
+                        <input class="form-control" @bind="ogrenciNo" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Room Number</label>
+                        <input class="form-control" @bind="odaNo" />
+                    </div>
+                </div>
+
+                <button class="btn btn-primary w-100 mt-4" @onclick="SubmitRegistration" disabled="@isSubmitting">
+                    @(isSubmitting ? "Creating Account..." : "Register")
+                </button>
+
+                <div class="mt-3 text-center">
+                    <small>Already registered? <a href="login">Sign in</a></small>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
-
-<div>
-    <label>Password</label>
-    <input type="password" @bind="password" />
-</div>
-
-<div>
-    <label>TC Kimlik No</label>
-    <input @bind="tcKimlikNo" />
-</div>
-
-<div>
-    <label>Full Name</label>
-    <input @bind="adSoyad" />
-</div>
-
-<div>
-    <label>Student Number</label>
-    <input @bind="ogrenciNo" />
-</div>
-
-<div>
-    <label>Room Number</label>
-    <input @bind="odaNo" />
-</div>
-
-<button @onclick="SubmitRegistration">Register</button>
-
-<p>@message</p>
 
 @code {
     private string email = "";
@@ -46,39 +67,38 @@
     private string ogrenciNo = "";
     private string odaNo = "";
 
-    private string message = "";
+    private string? statusMessage;
+    private string? errorMessage;
+    private bool isSubmitting;
 
     private async Task SubmitRegistration()
     {
+        errorMessage = null;
+        statusMessage = "Creating Firebase account...";
+        isSubmitting = true;
+
         try
         {
-            message = "Creating account...";
-
-            // Create the Firebase Authentication account.
             var result = await AuthService.RegisterAsync(email, password);
-
-            // Retrieve the Firebase ID token.
             var idToken = result.GetProperty("idToken").GetString();
-
             if (string.IsNullOrEmpty(idToken))
                 throw new Exception("Firebase did not return an ID token.");
 
-            message = "Saving student information...";
+            statusMessage = "Saving student profile...";
+            await AuthService.CompleteStudentRegistrationAsync(
+                idToken, tcKimlikNo, adSoyad, ogrenciNo, odaNo);
 
-            // Save the student profile in Firestore through the Server API.
-            var response = await AuthService.CompleteStudentRegistrationAsync(
-                idToken,
-                tcKimlikNo,
-                adSoyad,
-                ogrenciNo,
-                odaNo
-            );
-
-            message = response;
+            await AuthState.SetSessionAsync(idToken, email);
+            Nav.NavigateTo("salons");
         }
         catch (Exception ex)
         {
-            message = ex.Message;
+            statusMessage = null;
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
         }
     }
 }

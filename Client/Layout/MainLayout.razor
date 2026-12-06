@@ -1,16 +1,52 @@
 ﻿@inherits LayoutComponentBase
+@inject AuthStateService AuthState
+@inject NavigationManager Nav
+@implements IDisposable
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <div class="top-row px-4 d-flex justify-content-end align-items-center gap-3">
+            @if (AuthState.IsAuthenticated)
+            {
+                <span class="small text-muted">
+                    @(AuthState.User?.AdSoyad ?? AuthState.Email)
+                </span>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="LogoutAsync">Sign Out</button>
+            }
+            else
+            {
+                <a href="login" class="btn btn-outline-primary btn-sm">Sign In</a>
+                <a href="register" class="btn btn-primary btn-sm">Register</a>
+            }
         </div>
 
-        <article class="content px-4">
+        <article class="content px-4 py-3">
             @Body
         </article>
     </main>
 </div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        AuthState.OnChange += HandleAuthChanged;
+        await AuthState.InitializeAsync();
+    }
+
+    private void HandleAuthChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task LogoutAsync()
+    {
+        await AuthState.LogoutAsync();
+        Nav.NavigateTo("login");
+    }
+
+    public void Dispose()
+    {
+        AuthState.OnChange -= HandleAuthChanged;
+    }
+}
