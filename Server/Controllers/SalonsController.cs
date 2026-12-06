@@ -140,8 +140,7 @@ public class SalonsController : ControllerBase
                     PrizVarMi = d.PrizVarMi,
                     CamKenariMi = d.CamKenariMi,
                     GrupMasasiMi = d.GrupMasasiMi,
-                    Durum = status,
-                    QrKodEtiketi = d.QrKodEtiketi
+                    Durum = status
                 };
             })
             .ToList();

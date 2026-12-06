@@ -20,36 +20,38 @@
                     <div class="alert alert-info">@statusMessage</div>
                 }
 
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Email</label>
-                        <input type="email" class="form-control" @bind="email" />
+                <form @onsubmit="SubmitRegistration">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" @bind="email" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" @bind="password" minlength="6" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Full Name</label>
+                            <input class="form-control" @bind="adSoyad" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">TC Kimlik No</label>
+                            <input class="form-control" @bind="tcKimlikNo" maxlength="11" inputmode="numeric" pattern="\d{11}" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Student Number</label>
+                            <input class="form-control" @bind="ogrenciNo" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Room Number</label>
+                            <input class="form-control" @bind="odaNo" required />
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Password</label>
-                        <input type="password" class="form-control" @bind="password" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Full Name</label>
-                        <input class="form-control" @bind="adSoyad" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">TC Kimlik No</label>
-                        <input class="form-control" @bind="tcKimlikNo" maxlength="11" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Student Number</label>
-                        <input class="form-control" @bind="ogrenciNo" />
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Room Number</label>
-                        <input class="form-control" @bind="odaNo" />
-                    </div>
-                </div>
 
-                <button class="btn btn-primary w-100 mt-4" @onclick="SubmitRegistration" disabled="@isSubmitting">
-                    @(isSubmitting ? "Creating Account..." : "Register")
-                </button>
+                    <button type="submit" class="btn btn-primary w-100 mt-4" disabled="@isSubmitting">
+                        @(isSubmitting ? "Creating Account..." : "Register")
+                    </button>
+                </form>
 
                 <div class="mt-3 text-center">
                     <small>Already registered? <a href="login">Sign in</a></small>
@@ -74,6 +76,27 @@
     private async Task SubmitRegistration()
     {
         errorMessage = null;
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) ||
+            string.IsNullOrWhiteSpace(adSoyad) || string.IsNullOrWhiteSpace(tcKimlikNo) ||
+            string.IsNullOrWhiteSpace(ogrenciNo) || string.IsNullOrWhiteSpace(odaNo))
+        {
+            errorMessage = "Please fill in all fields.";
+            return;
+        }
+
+        if (password.Length < 6)
+        {
+            errorMessage = "Password must be at least 6 characters.";
+            return;
+        }
+
+        var trimmedTc = tcKimlikNo.Trim();
+        if (trimmedTc.Length != 11 || !trimmedTc.All(char.IsDigit))
+        {
+            errorMessage = "TC Kimlik No must be exactly 11 digits.";
+            return;
+        }
+
         statusMessage = "Creating Firebase account...";
         isSubmitting = true;
 

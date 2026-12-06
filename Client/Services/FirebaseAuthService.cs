@@ -50,7 +50,7 @@ public class FirebaseAuthService
                 .GetProperty("message")
                 .GetString();
 
-            throw new Exception($"Firebase registration failed: {errorMessage}");
+            throw new Exception(MapFirebaseError(errorMessage));
         }
 
         return result;
@@ -101,7 +101,7 @@ public class FirebaseAuthService
                 .GetProperty("message")
                 .GetString();
 
-            throw new Exception($"Firebase login failed: {errorMessage}");
+            throw new Exception(MapFirebaseError(errorMessage));
         }
 
         return result;
@@ -141,4 +141,17 @@ public class FirebaseAuthService
 
         return result;
     }
+
+    private static string MapFirebaseError(string? code) => code switch
+    {
+        "INVALID_EMAIL" => "Please enter a valid email address.",
+        "MISSING_EMAIL" => "Email address is required.",
+        "MISSING_PASSWORD" => "Password is required.",
+        "EMAIL_EXISTS" => "An account with this email already exists.",
+        "EMAIL_NOT_FOUND" or "INVALID_PASSWORD" or "INVALID_LOGIN_CREDENTIALS" => "Invalid email or password.",
+        "USER_DISABLED" => "This account has been disabled.",
+        "TOO_MANY_ATTEMPTS_TRY_LATER" => "Too many failed attempts. Please try again later.",
+        var c when c != null && c.StartsWith("WEAK_PASSWORD", StringComparison.Ordinal) => "Password must be at least 6 characters.",
+        _ => "Authentication failed. Please check your information and try again."
+    };
 }

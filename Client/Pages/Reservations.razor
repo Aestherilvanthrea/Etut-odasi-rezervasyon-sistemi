@@ -44,6 +44,7 @@ else
                         <th>Date</th>
                         <th>Session</th>
                         <th>Salon</th>
+                        <th>Desk</th>
                         <th>Status</th>
                         <th>Check-In / Out</th>
                         <th>Actions</th>
@@ -66,6 +67,7 @@ else
                             <td>@r.Tarih</td>
                             <td>@GetSessionLabel(r.SeansId)</td>
                             <td>@GetSalonLabel(r.SalonId)</td>
+                            <td><code>@(string.IsNullOrWhiteSpace(r.MasaId) ? "-" : r.MasaId)</code></td>
                             <td>
                                 <span class="badge @badge">@r.Durum</span>
                                 @if (r.MolaBitisZamani != null && r.MolaBitisZamani.Seconds > 0)

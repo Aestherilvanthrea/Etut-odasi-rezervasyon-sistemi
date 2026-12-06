@@ -11,12 +11,12 @@
         <div class="row g-3 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Date</label>
-                <input type="date" class="form-control" value="@selectedDate" @onchange="OnDateChanged" />
+                <input type="date" class="form-control" value="@selectedDate" min="@todayDate" @onchange="OnDateChanged" />
             </div>
             <div class="col-md-5">
                 <label class="form-label">Session</label>
                 <select class="form-select" value="@selectedSessionId" @onchange="OnSessionChanged">
-                    @foreach (var s in sessions)
+                    @foreach (var s in AvailableSessions)
                     {
                         <option value="@s.Id">@s.SeansAdi (@s.BaslangicSaati - @s.BitisSaati)</option>
                     }
@@ -158,9 +158,6 @@ else
                                             @if (desk.CamKenariMi) { <span class="me-2">🪟 Window</span> }
                                             @if (desk.GrupMasasiMi) { <span>👥 Group</span> }
                                         </div>
-                                        <div class="small text-muted mb-2">
-                                            QR: <code>@desk.QrKodEtiketi</code>
-                                        </div>
                                     </div>
                                     <div class="d-flex flex-column gap-1 mt-2">
                                         @if (desk.Durum == "BOS")
@@ -223,7 +220,13 @@ else
     private List<SalonSummaryDto> salons = new();
     private List<DeskStatusDto> desks = new();
 
+    private readonly string todayDate = DateTime.Today.ToString("yyyy-MM-dd");
     private string selectedDate = DateTime.Today.ToString("yyyy-MM-dd");
+
+    private IEnumerable<SeansDto> AvailableSessions =>
+        selectedDate == todayDate
+            ? sessions.Where(s => !TimeOnly.TryParse(s.BitisSaati, out var end) || end > TimeOnly.FromDateTime(DateTime.Now))
+            : sessions;
     private string selectedSessionId = "";
     private SalonSummaryDto? selectedSalon;
 

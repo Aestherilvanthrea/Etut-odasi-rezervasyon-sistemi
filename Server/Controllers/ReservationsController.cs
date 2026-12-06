@@ -357,29 +357,33 @@ public class ReservationsController : ControllerBase
         await _firestoreService.Db.RunTransactionAsync(async tx =>
         {
             var resRef = _firestoreService.Db.Collection("rezervasyonlar").Document(id);
-            tx.Update(resRef, new Dictionary<string, object> { { "durum", "CANCELLED" } });
-
             var slotId = FirestoreService.BuildSlotId(res.MasaId, res.SeansId, res.Tarih);
             var slotRef = _firestoreService.Db.Collection("masaKilitleri").Document(slotId);
             var slotSnap = await tx.GetSnapshotAsync(slotRef);
+
+            DocumentReference? studentRef = null;
+            DocumentSnapshot? studentSnap = null;
+            if (refundQuota)
+            {
+                studentRef = _firestoreService.Db.Collection("ogrenciler").Document(ctx.UserId);
+                studentSnap = await tx.GetSnapshotAsync(studentRef);
+            }
+
+            tx.Update(resRef, new Dictionary<string, object> { { "durum", "CANCELLED" } });
+
             if (slotSnap.Exists && slotSnap.ConvertTo<MasaKilidi>().RezervasyonId == id)
             {
                 tx.Delete(slotRef);
             }
 
-            if (refundQuota)
+            if (refundQuota && studentRef != null && studentSnap != null && studentSnap.Exists)
             {
-                var studentRef = _firestoreService.Db.Collection("ogrenciler").Document(ctx.UserId);
-                var studentSnap = await tx.GetSnapshotAsync(studentRef);
-                if (studentSnap.Exists)
+                var student = studentSnap.ConvertTo<Ogrenci>();
+                tx.Update(studentRef, new Dictionary<string, object>
                 {
-                    var student = studentSnap.ConvertTo<Ogrenci>();
-                    tx.Update(studentRef, new Dictionary<string, object>
-                    {
-                        { "gunlukKalanKota", student.GunlukKalanKota + 1 },
-                        { "haftalikKalanKota", student.HaftalikKalanKota + 1 }
-                    });
-                }
+                    { "gunlukKalanKota", student.GunlukKalanKota + 1 },
+                    { "haftalikKalanKota", student.HaftalikKalanKota + 1 }
+                });
             }
         });
 

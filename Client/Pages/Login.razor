@@ -16,19 +16,21 @@
                     <div class="alert alert-danger">@errorMessage</div>
                 }
 
-                <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input type="email" class="form-control" @bind="email" placeholder="student@university.edu" />
-                </div>
+                <form @onsubmit="HandleLogin">
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" @bind="email" placeholder="student@university.edu" required />
+                    </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Password</label>
-                    <input type="password" class="form-control" @bind="password" />
-                </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" @bind="password" required />
+                    </div>
 
-                <button class="btn btn-primary w-100" @onclick="HandleLogin" disabled="@isSubmitting">
-                    @(isSubmitting ? "Signing in..." : "Sign In")
-                </button>
+                    <button type="submit" class="btn btn-primary w-100" disabled="@isSubmitting">
+                        @(isSubmitting ? "Signing in..." : "Sign In")
+                    </button>
+                </form>
 
                 <div class="mt-3 text-center">
                     <small>Don't have an account? <a href="register">Register here</a></small>
@@ -47,6 +49,12 @@
     private async Task HandleLogin()
     {
         errorMessage = null;
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            errorMessage = "Please enter both email and password.";
+            return;
+        }
+
         isSubmitting = true;
         try
         {
