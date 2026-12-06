@@ -13,7 +13,8 @@ if (!string.IsNullOrEmpty(port))
 }
 
 var extraOrigins = (Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS") ?? string.Empty)
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(o => o.TrimEnd('/'));
 
 var allowedOrigins = new HashSet<string>(
     new[]
@@ -32,7 +33,8 @@ builder.Services.AddCors(options =>
                 allowedOrigins.Contains(origin) ||
                 (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                  uri.Scheme == Uri.UriSchemeHttps &&
-                 uri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase)))
+                 (uri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase) ||
+                  uri.Host.EndsWith(".workers.dev", StringComparison.OrdinalIgnoreCase))))
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
