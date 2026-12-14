@@ -14,6 +14,29 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
+  function createDefaultUi(todayIso) {
+    return {
+      studentTab: 'home', // 'home' | 'appointments' | 'profile'
+      bookingStep: 'halls', // 'halls' | 'datetime' | 'desks' | 'confirm'
+      selectedHallId: 'hall-a1',
+      selectedDate: todayIso,
+      selectedStartHour: 19,
+      selectedDuration: 2,
+      onlyOutlets: false,
+      deskViewMode: 'floorplan', // 'floorplan' | 'grid'
+      selectedDeskId: null,
+      bookingConflictError: false,
+      simulateRaceConflict: false,
+      qrFlow: null, // { resId, step: 'scan'|'wrong_desk'|'location_error'|'success', scannedCode: string }
+      pushReminderBanner: null, // { hallName, deskCode, startLabel, createdAt }
+      adminTab: 'overview', // 'overview' | 'halls' | 'closures' | 'qrlabels' | 'sessions' | 'logs'
+      adminClosureTab: 'create', // 'create' | 'list'
+      adminSelectedHallId: 'hall-a1',
+      adminDeskViewMode: 'floorplan',
+      adminSelectedDeskId: null
+    };
+  }
+
   function createInitialState() {
     const dates = global.YurtData.buildDateWindow();
     const todayIso = dates[0].iso;
@@ -81,27 +104,57 @@
         }
       ],
       cleaningRule: clone(DEFAULT_CLEANING_RULE),
+      ui: createDefaultUi(todayIso)
+    };
+  }
+
+  function normalizeState(raw) {
+    const fallback = createInitialState();
+    if (!raw || raw.version !== 1 || !Array.isArray(raw.halls)) {
+      return fallback;
+    }
+
+    const dates = global.YurtData.buildDateWindow();
+    const todayIso = dates[0].iso;
+    const validDates = new Set(dates.map(d => d.iso));
+
+    const normalized = {
+      ...fallback,
+      ...raw,
+      currentUser: raw.currentUser ?? null,
+      authSecurity: raw.authSecurity && typeof raw.authSecurity === 'object' ? raw.authSecurity : {},
+      halls: Array.isArray(raw.halls) ? raw.halls : fallback.halls,
+      reservations: Array.isArray(raw.reservations) ? raw.reservations : fallback.reservations,
+      studentPenalties: raw.studentPenalties && typeof raw.studentPenalties === 'object' ? raw.studentPenalties : {},
+      closures: Array.isArray(raw.closures) ? raw.closures : fallback.closures,
+      notifications: Array.isArray(raw.notifications) ? raw.notifications : fallback.notifications,
+      auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : fallback.auditLogs,
+      cleaningRule: raw.cleaningRule && typeof raw.cleaningRule === 'object'
+        ? { ...DEFAULT_CLEANING_RULE, ...raw.cleaningRule }
+        : clone(DEFAULT_CLEANING_RULE),
       ui: {
-        studentTab: 'home', // 'home' | 'appointments' | 'profile'
-        bookingStep: 'halls', // 'halls' | 'datetime' | 'desks' | 'confirm'
-        selectedHallId: 'hall-a1',
-        selectedDate: todayIso,
-        selectedStartHour: 19,
-        selectedDuration: 2,
-        onlyOutlets: false,
-        deskViewMode: 'floorplan', // 'floorplan' | 'grid'
-        selectedDeskId: null,
-        bookingConflictError: false,
-        simulateRaceConflict: false,
-        qrFlow: null, // { resId, step: 'scan'|'wrong_desk'|'location_error'|'success', scannedCode: string }
-        pushReminderBanner: null, // { hallName, deskCode, startLabel, createdAt }
-        adminTab: 'overview', // 'overview' | 'halls' | 'closures' | 'qrlabels' | 'sessions' | 'logs'
-        adminClosureTab: 'create', // 'create' | 'list'
-        adminSelectedHallId: 'hall-a1',
-        adminDeskViewMode: 'floorplan',
-        adminSelectedDeskId: null
+        ...createDefaultUi(todayIso),
+        ...(raw.ui && typeof raw.ui === 'object' ? raw.ui : {})
       }
     };
+
+    if (!validDates.has(normalized.ui.selectedDate)) {
+      normalized.ui.selectedDate = todayIso;
+    }
+
+    normalized.reservations.forEach(r => {
+      if (r && r.isSeed && r.date !== todayIso) {
+        r.date = todayIso;
+      }
+    });
+
+    normalized.closures.forEach(c => {
+      if (c && c.id && String(c.id).startsWith('cls-seed-') && c.date !== todayIso) {
+        c.date = todayIso;
+      }
+    });
+
+    return normalized;
   }
 
   let state = loadState();
@@ -112,31 +165,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.halls)) {
-        return createInitialState();
-      }
-      // Tarih penceresi güncel güne kaymışsa varsayılan seçili tarihi ve demo tohum kayıtlarını bugüne hizala
-      const dates = global.YurtData.buildDateWindow();
-      const todayIso = dates[0].iso;
-      const validDates = new Set(dates.map(d => d.iso));
-      if (!validDates.has(parsed.ui?.selectedDate)) {
-        parsed.ui.selectedDate = todayIso;
-      }
-      if (Array.isArray(parsed.reservations)) {
-        parsed.reservations.forEach(r => {
-          if (r.isSeed && r.date !== todayIso) {
-            r.date = todayIso;
-          }
-        });
-      }
-      if (Array.isArray(parsed.closures)) {
-        parsed.closures.forEach(c => {
-          if (c.id && c.id.startsWith('cls-seed-') && c.date !== todayIso) {
-            c.date = todayIso;
-          }
-        });
-      }
-      return parsed;
+      return normalizeState(parsed);
     } catch (e) {
       return createInitialState();
     }
@@ -166,11 +195,14 @@
       if (!response.ok) return;
       const remote = await response.json();
       if (remote && remote.version === 1 && Array.isArray(remote.halls)) {
-        remote.currentUser = state.currentUser;
-        state = remote;
+        const merged = normalizeState(remote);
+        merged.currentUser = state.currentUser;
+        state = merged;
         notify();
       }
-    } catch (e) { console.warn('Sunucu verisi alınamadı; yerel başlangıç verisi kullanılıyor.', e); }
+    } catch (e) {
+      console.warn('Sunucu verisi alınamadı; yerel başlangıç verisi kullanılıyor.', e);
+    }
   }
 
   function subscribe(fn) {
@@ -227,9 +259,17 @@
 
   // Giriş ve FO-05 (5 hatalı denemede 15 dk kilitleme)
   async function login(username, password) {
+    if (!state.authSecurity || typeof state.authSecurity !== 'object') {
+      state.authSecurity = {};
+    }
+
     const cleanUser = String(username || '').trim();
     const now = Date.now();
-    const sec = state.authSecurity[cleanUser] || { failedAttempts: 0, lockedUntil: null };
+    const existingSec = state.authSecurity[cleanUser];
+    const sec = {
+      failedAttempts: Number(existingSec?.failedAttempts) || 0,
+      lockedUntil: existingSec?.lockedUntil ?? null
+    };
 
     if (sec.lockedUntil && sec.lockedUntil > now) {
       return {
@@ -241,13 +281,23 @@
     } else if (sec.lockedUntil && sec.lockedUntil <= now) {
       sec.failedAttempts = 0;
       sec.lockedUntil = null;
+      state.authSecurity[cleanUser] = sec;
     }
 
     let found = null;
     try {
-      const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: cleanUser, password }) });
-      if (response.ok) found = (await response.json()).user;
-    } catch (e) { return { ok: false, message: 'Backend sunucusuna bağlanılamadı.' }; }
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: cleanUser, password })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        found = data?.user ?? null;
+      }
+    } catch (e) {
+      return { ok: false, message: 'Backend sunucusuna bağlanılamadı.' };
+    }
 
     if (!found) {
       sec.failedAttempts += 1;
@@ -294,12 +344,13 @@
   }
 
   function getAuthLockStatus(username) {
-    const sec = state.authSecurity[String(username || '').trim()];
+    const sec = state.authSecurity?.[String(username || '').trim()];
     if (!sec) return { locked: false, remainingAttempts: 5 };
     if (sec.lockedUntil && sec.lockedUntil > Date.now()) {
       return { locked: true, lockedUntil: sec.lockedUntil };
     }
-    return { locked: false, remainingAttempts: Math.max(0, 5 - sec.failedAttempts) };
+    const failed = Number(sec.failedAttempts) || 0;
+    return { locked: false, remainingAttempts: Math.max(0, 5 - failed) };
   }
 
   // Günlük kota hesabı (SG-03: günde en fazla 4 saat; son 30 dk iptalde kota yanar; erken çıkışta iade)
@@ -632,7 +683,6 @@
       const remainingMins = Math.floor(remainingMs / 60000);
       let refundedHours = 0;
       if (remainingMins >= 30) {
-        // Kullanılan saati yukarı yuvarlayıp (en az 0 veya 1 saat) kalan tam saat kadar iade, 2 saatte >=30 dk kaldıysa 1 saat iade
         refundedHours = remainingMins >= 90 ? res.duration : 1;
         refundedHours = Math.min(res.duration, refundedHours);
         res.effectiveDuration = Math.max(0, res.duration - refundedHours);
