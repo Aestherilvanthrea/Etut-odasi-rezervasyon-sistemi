@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="956" viewBox="0 0 440 956" xmlns:c2pa="http://c2pa.org/manifest">
+<rect id="zemin" width="440" height="956" fill="#0B1F3A"/>
+<g id="ust-baslik">
+<g id="geri-oku" transform="translate(24,48)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></g>
+<text id="baslik" x="64" y="66" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">Tarih ve Saat</text>
+</g>
+<g id="secili-salon">
+<rect x="24" y="100" width="392" height="48" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="40" y="130" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#FFFFFF">A Blok 1. Kat Etüt Salonu</text>
+</g>
+<g id="tarih-seridi">
+<text x="24" y="180" font-family="Inter, Arial, sans-serif" font-size="14" fill="#A9B7CC">Tarih</text>
+<g id="tarih-chip-secili">
+<rect x="24" y="196" width="48" height="64" rx="12" fill="#F2B01E"/>
+<text x="48" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#0B1F3A">Pzt</text>
+<text x="48" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#0B1F3A">7</text>
+</g>
+<g id="tarih-chip-2">
+<rect x="80" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="104" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Sal</text>
+<text x="104" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">8</text>
+</g>
+<g id="tarih-chip-3">
+<rect x="136" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="160" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Çar</text>
+<text x="160" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">9</text>
+</g>
+<g id="tarih-chip-4">
+<rect x="192" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="216" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Per</text>
+<text x="216" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">10</text>
+</g>
+<g id="tarih-chip-5">
+<rect x="248" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="272" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Cum</text>
+<text x="272" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">11</text>
+</g>
+<g id="tarih-chip-6">
+<rect x="304" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="328" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Cmt</text>
+<text x="328" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">12</text>
+</g>
+<g id="tarih-chip-7">
+<rect x="360" y="196" width="48" height="64" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="384" y="220" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#A9B7CC">Paz</text>
+<text x="384" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">13</text>
+</g>
+</g>
+<g id="saat-izgarasi">
+<text x="24" y="304" font-family="Inter, Arial, sans-serif" font-size="14" fill="#A9B7CC">Başlangıç saati</text>
+<g id="saat-chip-17-00">
+<rect x="24" y="320" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="85" y="348" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">17:00</text>
+</g>
+<g id="saat-chip-18-00">
+<rect x="159" y="320" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="220" y="348" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">18:00</text>
+</g>
+<g id="saat-chip-secili">
+<rect x="294" y="320" width="122" height="44" rx="12" fill="#F2B01E"/>
+<text x="355" y="348" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#0B1F3A">19:00</text>
+</g>
+<g id="saat-chip-20-00">
+<rect x="24" y="376" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="85" y="404" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">20:00</text>
+</g>
+<g id="saat-chip-21-00">
+<rect x="159" y="376" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="220" y="404" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">21:00</text>
+</g>
+<g id="saat-chip-22-00">
+<rect x="294" y="376" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="355" y="404" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">22:00</text>
+</g>
+<g id="saat-chip-23-00">
+<rect x="24" y="432" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="85" y="460" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">23:00</text>
+</g>
+<g id="saat-chip-00-00">
+<rect x="159" y="432" width="122" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="220" y="460" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">00:00</text>
+</g>
+<g id="saat-chip-kapali-01-00" opacity="0.6">
+<rect x="294" y="432" width="122" height="44" rx="12" fill="#0B1F3A" stroke="#2A4A7A"/>
+<text x="355" y="460" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#64748B">01:00</text>
+</g>
+</g>
+<g id="sure">
+<text x="24" y="516" font-family="Inter, Arial, sans-serif" font-size="14" fill="#A9B7CC">Süre</text>
+<g id="sure-1-saat"><rect x="24" y="532" width="192" height="44" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="120" y="560" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">1 saat</text></g>
+<g id="sure-2-saat-secili"><rect x="224" y="532" width="192" height="44" rx="12" fill="#F2B01E"/>
+<text x="320" y="560" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#0B1F3A">2 saat</text></g>
+</g>
+<g id="kalan-hak-karti">
+<rect x="24" y="600" width="392" height="56" rx="12" fill="#14305C" stroke="#2A4A7A"/>
+<text x="44" y="633" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF">Bugün kalan hakkın</text>
+<text x="396" y="633" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#F2B01E">4 saat</text>
+</g>
+<g id="buton-masalari-goster">
+<rect x="24" y="860" width="392" height="52" rx="14" fill="#F2B01E"/>
+<text x="220" y="892" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#0B1F3A">Masaları Göster</text>
+</g>
+</svg>
