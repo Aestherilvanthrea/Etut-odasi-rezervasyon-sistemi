@@ -63,11 +63,11 @@
     {
       id: 'stu-1',
       role: 'student',
-      username: '240710666',
+      username: '250710070',
       password: '123456',
-      name: 'Nisanur Gündüz',
-      initials: 'NG',
-      studentNo: '240710666',
+      name: 'Deniz Furkan Taş',
+      initials: 'DT',
+      studentNo: '250710070',
       block: 'A Blok · Oda 204'
     },
     {
@@ -222,65 +222,9 @@
   INITIAL_HALLS[0].desks.find(d => d.code === 'M21').maintenanceClosed = true;
   INITIAL_HALLS[0].desks.find(d => d.code === 'M21').maintenanceReason = 'Sandalye ayağı gevşek / Bakımda';
 
-  // Başlangıç doluluk senaryosu (Figma görseli ile uyumlu: A Blok 28/40, B Blok 15/30, C Blok 38/40)
-  function buildSeedReservations(todayIso) {
-    const list = [];
-    const now = Date.now();
-    let seq = 1;
-
-    function addOtherRes(hallId, deskCode, startHour, duration, status, studentNo) {
-      list.push({
-        id: `res-seed-${seq++}`,
-        hallId,
-        deskId: `${hallId}-${deskCode}`,
-        deskCode,
-        studentId: `other-${studentNo}`,
-        studentNo,
-        date: todayIso,
-        startHour,
-        duration,
-        status, // 'pending_checkin' | 'checked_in' | 'on_break'
-        createdAt: now - 25 * 60 * 1000,
-        checkinDeadlineAt: now + 10 * 60 * 1000,
-        checkedInAt: status === 'checked_in' || status === 'on_break' ? now - 12 * 60 * 1000 : null,
-        sessionEndAt: now + (duration * 60 - 12) * 60 * 1000,
-        breakUsed: status === 'on_break',
-        breakStartedAt: status === 'on_break' ? now - 5 * 60 * 1000 : null,
-        breakDeadlineAt: status === 'on_break' ? now + 25 * 60 * 1000 : null,
-        isSeed: true
-      });
-    }
-
-    // A Blok 1. Kat: Figma 07-Masa-Secimi ile uyumlu durumlar (19:00-21:00)
-    // Boş olanlar: M03, M09, M11, M18, M20, M24, M28 + M31, M33, M35, M37, M39 (toplam 12 boş, 1 kapalı M21, 27 dolu/molada -> 28/40 dolu görünüm)
-    const aOccupied = [
-      'M01', 'M02', 'M04', 'M05', 'M06', 'M08', 'M10', 'M12', 'M13', 'M14',
-      'M16', 'M17', 'M19', 'M22', 'M23', 'M25', 'M26', 'M27', 'M29',
-      'M32', 'M34', 'M36', 'M38', 'M40'
-    ];
-    const aOnBreak = ['M07', 'M15', 'M30'];
-
-    aOccupied.forEach((code, idx) => {
-      addOtherRes('hall-a1', code, 19, 2, idx % 5 === 0 ? 'pending_checkin' : 'checked_in', `240719${String(idx + 10).padStart(3, '0')}`);
-    });
-    aOnBreak.forEach((code, idx) => {
-      addOtherRes('hall-a1', code, 19, 2, 'on_break', `240718${String(idx + 10).padStart(3, '0')}`);
-    });
-
-    // B Blok 2. Kat: 15/30 dolu
-    for (let i = 1; i <= 15; i++) {
-      const code = `M${String(i * 2 - 1).padStart(2, '0')}`;
-      addOtherRes('hall-b2', code, 19, 2, i % 4 === 0 ? 'on_break' : 'checked_in', `250712${String(i).padStart(3, '0')}`);
-    }
-
-    // C Blok Zemin Kat: 38/40 dolu (sadece M12 ve M29 boş)
-    for (let i = 1; i <= 40; i++) {
-      const code = `M${String(i).padStart(2, '0')}`;
-      if (code === 'M12' || code === 'M29') continue;
-      addOtherRes('hall-c0', code, 19, 2, i % 7 === 0 ? 'on_break' : 'checked_in', `230715${String(i).padStart(3, '0')}`);
-    }
-
-    return list;
+  // Varsayılan olarak tüm masalar boş başlar
+  function buildSeedReservations() {
+    return [];
   }
 
   global.YurtData = {

@@ -1,5 +1,5 @@
 const DEMO_USERS = [
-  { id: 'stu-1', role: 'student', username: '240710666', password: '123456', name: 'Nisanur Gündüz', initials: 'NG', studentNo: '240710666', block: 'A Blok · Oda 204' },
+  { id: 'stu-1', role: 'student', username: '250710070', password: '123456', name: 'Deniz Furkan Taş', initials: 'DT', studentNo: '250710070', block: 'A Blok · Oda 204' },
   { id: 'stu-2', role: 'student', username: '250710061', password: '123456', name: 'Sümeyye Kazan', initials: 'SK', studentNo: '250710061', block: 'A Blok · Oda 112' },
   { id: 'stu-3', role: 'student', username: '250710033', password: '123456', name: 'Furkan Samet Çayır', initials: 'FÇ', studentNo: '250710033', block: 'B Blok · Oda 308' },
   { id: 'admin-1', role: 'admin', username: 'gorevli', password: 'admin123', name: 'Yurt Görevlisi', initials: 'YG', staffNo: 'GÖREV-01', title: 'A-B-C Blok Salon Sorumlusu' }

@@ -60,7 +60,7 @@
       return;
     }
 
-    global.YurtLayout.showToast('Kayıt başarılı! Hoş geldin.', 'success');
+    global.YurtLayout.showToast(`Kayıt başarılı! Hoş geldin, ${res.user.name}!`, 'success');
     window.location.href = 'student/home.html';
   });
 })(window);

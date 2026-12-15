@@ -43,6 +43,7 @@
 
     return {
       version: 1,
+      seedCleared: true,
       currentUser: null,
       registeredUsers: [], // Kayıt ekranından oluşturulan öğrenci hesapları
       authSecurity: {}, // { [username]: { failedAttempts: number, lockedUntil: number|null } }
@@ -142,6 +143,11 @@
 
     if (!validDates.has(normalized.ui.selectedDate)) {
       normalized.ui.selectedDate = todayIso;
+    }
+
+    if (!raw.seedCleared) {
+      normalized.reservations = normalized.reservations.filter(r => !r || !r.isSeed);
+      normalized.seedCleared = true;
     }
 
     normalized.reservations.forEach(r => {
