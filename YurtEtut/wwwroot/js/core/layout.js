@@ -53,12 +53,39 @@
       window.location.replace(target);
       return false;
     }
+
+    // Sunucu imzalı oturum doğrulaması (localStorage manipülasyonunu engeller)
+    if (typeof global.YurtStore.verifySessionRemote === 'function') {
+      global.YurtStore.verifySessionRemote().then((res) => {
+        if (res.authenticated === false) {
+          window.location.replace(pageUrl('index.html'));
+          return;
+        }
+        if (res.authenticated === true && expectedRole && res.user?.role !== expectedRole) {
+          const target = res.user.role === 'admin'
+            ? pageUrl('admin/overview.html')
+            : pageUrl('student/home.html');
+          window.location.replace(target);
+        }
+      });
+    }
     return true;
   }
 
   function redirectIfAuthenticated() {
     const state = global.YurtStore.getState();
     if (!state.currentUser) return false;
+    if (typeof global.YurtStore.verifySessionRemote === 'function') {
+      global.YurtStore.verifySessionRemote().then((res) => {
+        if (res.authenticated === true && res.user) {
+          const target = res.user.role === 'admin'
+            ? pageUrl('admin/overview.html')
+            : pageUrl('student/home.html');
+          window.location.replace(target);
+        }
+      });
+      return false;
+    }
     const target = state.currentUser.role === 'admin'
       ? pageUrl('admin/overview.html')
       : pageUrl('student/home.html');

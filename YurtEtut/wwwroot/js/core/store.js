@@ -294,99 +294,42 @@
     return a1 < c2 && c1 < a2;
   }
 
-  // Giriş ve FO-05 (5 hatalı denemede 15 dk kilitleme)
+  // Giriş ve FO-05 (sunucu taraflı 5 hatalı denemede 15 dk kilitleme)
   async function login(username, password) {
-    if (!state.authSecurity || typeof state.authSecurity !== 'object') {
-      state.authSecurity = {};
-    }
-
     const cleanUser = String(username || '').trim();
-    const now = Date.now();
-    const existingSec = state.authSecurity[cleanUser];
-    const sec = {
-      failedAttempts: Number(existingSec?.failedAttempts) || 0,
-      lockedUntil: existingSec?.lockedUntil ?? null
-    };
-
-    if (sec.lockedUntil && sec.lockedUntil > now) {
-      return {
-        ok: false,
-        locked: true,
-        lockedUntil: sec.lockedUntil,
-        message: 'Hesabınız 15 dakika süreyle kilitlendi.'
-      };
-    } else if (sec.lockedUntil && sec.lockedUntil <= now) {
-      sec.failedAttempts = 0;
-      sec.lockedUntil = null;
-      state.authSecurity[cleanUser] = sec;
+    if (!cleanUser || !password) {
+      return { ok: false, message: 'Kullanıcı adı ve şifre zorunludur.' };
     }
 
-    let found = null;
-    const registeredList = Array.isArray(state.registeredUsers) ? state.registeredUsers : [];
-    const localMatch = registeredList.find(
-      u => String(u.username || '').toLowerCase() === cleanUser.toLowerCase() && u.password === password
-    );
-
-    if (localMatch) {
-      const { password: _removed, ...safeUser } = localMatch;
-      found = safeUser;
-    } else {
-      try {
-        const response = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: cleanUser, password })
-        });
-        if (response.ok) {
-          const data = await response.json();
-          found = data?.user ?? null;
-        } else if (response.status === 404 || response.status >= 500) {
-          const demoMatch = (global.YurtData?.DEMO_USERS || []).find(
-            u => u.username.toLowerCase() === cleanUser.toLowerCase() && u.password === password
-          );
-          if (demoMatch) {
-            const { password: _removed, ...safeUser } = demoMatch;
-            found = safeUser;
-          }
-        }
-      } catch (e) {
-        const demoMatch = (global.YurtData?.DEMO_USERS || []).find(
-          u => u.username.toLowerCase() === cleanUser.toLowerCase() && u.password === password
-        );
-        if (demoMatch) {
-          const { password: _removed, ...safeUser } = demoMatch;
-          found = safeUser;
-        }
-      }
+    let response;
+    let data = null;
+    try {
+      response = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: cleanUser, password })
+      });
+      data = await response.json().catch(() => null);
+    } catch (e) {
+      return { ok: false, message: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' };
     }
 
-    if (!found) {
-      sec.failedAttempts += 1;
-      if (sec.failedAttempts >= 5) {
-        sec.lockedUntil = now + 15 * 60 * 1000;
-        state.authSecurity[cleanUser] = sec;
+    if (!response.ok || !data?.user) {
+      if (data?.locked) {
         addAuditLog('Güvenlik', 'security', `"${cleanUser}" hesabı 5 hatalı deneme nedeniyle 15 dk kilitlendi (FO-05).`);
         notify();
-        return {
-          ok: false,
-          locked: true,
-          lockedUntil: sec.lockedUntil,
-          message: 'Hesabınız 15 dakika süreyle kilitlendi.'
-        };
       }
-      state.authSecurity[cleanUser] = sec;
-      notify();
-      const remaining = 5 - sec.failedAttempts;
       return {
         ok: false,
-        locked: false,
-        remainingAttempts: remaining,
-        message: `Hatalı şifre. Kalan deneme hakkı: ${remaining}`
+        locked: !!data?.locked,
+        lockedUntil: data?.lockedUntil ?? null,
+        remainingAttempts: data?.remainingAttempts,
+        message: data?.message || 'Kullanıcı adı veya şifre hatalı.'
       };
     }
 
-    // Başarılı giriş
-    state.authSecurity[cleanUser] = { failedAttempts: 0, lockedUntil: null };
+    const found = data.user;
     state.currentUser = clone(found);
     if (found.role === 'student') {
       state.ui.studentTab = 'home';
@@ -399,51 +342,36 @@
     return { ok: true, user: state.currentUser };
   }
 
-  function registerStudent({ name, studentNo, block, password }) {
+  async function registerStudent({ name, studentNo, block, password }) {
     const cleanName = String(name || '').trim();
     const cleanNo = String(studentNo || '').trim();
-    const cleanBlock = String(block || '').trim();
+    const cleanBlock = String(block || '').trim() || 'A Blok';
     const cleanPass = String(password || '');
 
-    if (cleanName.length < 3) {
-      return { ok: false, message: 'Ad soyad en az 3 karakter olmalıdır.' };
+    let response;
+    let data = null;
+    try {
+      response = await fetch('/api/auth/register', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          studentNo: cleanNo,
+          block: cleanBlock,
+          password: cleanPass
+        })
+      });
+      data = await response.json().catch(() => null);
+    } catch (e) {
+      return { ok: false, message: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' };
     }
-    if (!/^[a-zA-Z0-9]{4,20}$/.test(cleanNo)) {
-      return { ok: false, message: 'Öğrenci numarası 4-20 karakter arasında harf veya rakam olmalıdır.' };
-    }
-    if (cleanPass.length < 6) {
-      return { ok: false, message: 'Şifre en az 6 karakter olmalıdır.' };
+
+    if (!response.ok || !data?.user) {
+      return { ok: false, message: data?.message || 'Kayıt oluşturulamadı.' };
     }
 
-    const demoUsers = global.YurtData?.DEMO_USERS || [];
-    const registered = Array.isArray(state.registeredUsers) ? state.registeredUsers : [];
-    const exists = [...demoUsers, ...registered].some(
-      u => String(u.username || '').toLowerCase() === cleanNo.toLowerCase()
-    );
-    if (exists) {
-      return { ok: false, message: 'Bu öğrenci numarası ile zaten bir hesap kayıtlı.' };
-    }
-
-    const parts = cleanName.split(/\s+/).filter(Boolean);
-    const initials = parts.length >= 2
-      ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-      : cleanName.slice(0, 2).toUpperCase();
-
-    const newUser = {
-      id: `stu-${Date.now()}`,
-      role: 'student',
-      username: cleanNo,
-      password: cleanPass,
-      name: cleanName,
-      initials,
-      studentNo: cleanNo,
-      block: cleanBlock || 'A Blok'
-    };
-
-    if (!Array.isArray(state.registeredUsers)) state.registeredUsers = [];
-    state.registeredUsers.push(newUser);
-
-    const { password: _removed, ...safeUser } = newUser;
+    const safeUser = data.user;
     state.currentUser = clone(safeUser);
     state.ui.studentTab = 'home';
     state.ui.bookingStep = 'halls';
@@ -459,19 +387,46 @@
     return { ok: true, user: state.currentUser };
   }
 
-  function logout() {
+  function clearLocalSession() {
     state.currentUser = null;
-    notify();
+    saveState();
   }
 
-  function getAuthLockStatus(username) {
-    const sec = state.authSecurity?.[String(username || '').trim()];
-    if (!sec) return { locked: false, remainingAttempts: 5 };
-    if (sec.lockedUntil && sec.lockedUntil > Date.now()) {
-      return { locked: true, lockedUntil: sec.lockedUntil };
+  function setCurrentUser(user) {
+    state.currentUser = user ? clone(user) : null;
+    saveState();
+  }
+
+  function logout(skipRemote = false) {
+    state.currentUser = null;
+    saveState();
+    if (!skipRemote) {
+      fetch('/api/auth/logout', { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(() => {});
     }
-    const failed = Number(sec.failedAttempts) || 0;
-    return { locked: false, remainingAttempts: Math.max(0, 5 - failed) };
+    listeners.forEach(fn => fn(state));
+  }
+
+  async function verifySessionRemote() {
+    try {
+      const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (response.status === 401) {
+        clearLocalSession();
+        return { authenticated: false };
+      }
+      if (!response.ok) return { authenticated: null };
+      const data = await response.json().catch(() => null);
+      if (data?.user) {
+        setCurrentUser(data.user);
+        return { authenticated: true, user: data.user };
+      }
+      return { authenticated: null };
+    } catch {
+      return { authenticated: null };
+    }
+  }
+
+  function getAuthLockStatus() {
+    return { locked: false, remainingAttempts: 5 };
   }
 
   // Günlük kota hesabı (SG-03: günde en fazla 4 saat; son 30 dk iptalde kota yanar; erken çıkışta iade)
@@ -1242,6 +1197,8 @@
     login,
     registerStudent,
     logout,
+    clearLocalSession,
+    verifySessionRemote,
     getAuthLockStatus,
     normalizeHour,
     getSessionTimestamps,

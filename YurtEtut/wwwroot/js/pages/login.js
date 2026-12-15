@@ -55,7 +55,7 @@
         ? 'Yurt görevlisi hesabınla yönetim paneline giriş yap'
         : 'Öğrenci numaran ve şifrenle giriş yap';
       usernameLabel.textContent = isAdmin ? 'Görevli Kullanıcı Adı' : 'Öğrenci numarası';
-      usernameInput.placeholder = isAdmin ? 'gorevli' : '250710070';
+      usernameInput.placeholder = isAdmin ? 'gorevli' : '250710087';
       usernameInput.value = '';
       passwordInput.value = '';
       showError('');

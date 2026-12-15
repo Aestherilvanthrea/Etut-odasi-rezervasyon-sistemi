@@ -30,7 +30,7 @@
     });
   });
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     showError('');
 
@@ -48,7 +48,7 @@
     }
 
     const blockLabel = room ? `${block} · Oda ${room}` : block;
-    const res = global.YurtStore.registerStudent({
+    const res = await global.YurtStore.registerStudent({
       name,
       studentNo,
       block: blockLabel,

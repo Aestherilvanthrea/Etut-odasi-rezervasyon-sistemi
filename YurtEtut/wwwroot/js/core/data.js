@@ -58,23 +58,21 @@
     { hour: 1, label: '01:00', period: 'aksam', cleaningLocked: true }
   ];
 
-  // Demo kullanıcı hesapları
+  // Sistem kullanıcıları (yalnızca görüntüleme amaçlı; şifreler sunucuda saklanır)
   const DEMO_USERS = [
     {
       id: 'stu-1',
       role: 'student',
-      username: '250710070',
-      password: '123456',
-      name: 'Deniz Furkan Taş',
-      initials: 'DT',
-      studentNo: '250710070',
+      username: '250710087',
+      name: 'Nisanur Gündüz',
+      initials: 'NG',
+      studentNo: '250710087',
       block: 'A Blok · Oda 204'
     },
     {
       id: 'stu-2',
       role: 'student',
       username: '250710061',
-      password: '123456',
       name: 'Sümeyye Kazan',
       initials: 'SK',
       studentNo: '250710061',
@@ -84,17 +82,33 @@
       id: 'stu-3',
       role: 'student',
       username: '250710033',
-      password: '123456',
       name: 'Furkan Samet Çayır',
       initials: 'FÇ',
       studentNo: '250710033',
       block: 'B Blok · Oda 308'
     },
     {
+      id: 'stu-4',
+      role: 'student',
+      username: '240710073',
+      name: 'Seyit Mehmet Şahin',
+      initials: 'SŞ',
+      studentNo: '240710073',
+      block: 'B Blok · Oda 215'
+    },
+    {
+      id: 'stu-5',
+      role: 'student',
+      username: '250710070',
+      name: 'Deniz Furkan Taş',
+      initials: 'DT',
+      studentNo: '250710070',
+      block: 'C Blok · Oda 105'
+    },
+    {
       id: 'admin-1',
       role: 'admin',
       username: 'gorevli',
-      password: 'admin123',
       name: 'Yurt Görevlisi',
       initials: 'YG',
       staffNo: 'GÖREV-01',
