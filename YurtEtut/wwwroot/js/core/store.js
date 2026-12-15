@@ -107,7 +107,7 @@
       notifications: [
         {
           id: 'notif-welcome',
-          userId: 'stu-1',
+          userId: 'stu-5',
           type: 'info',
           title: 'Hoş Geldin! · Günlük 4 Saat Kota',
           message: 'Tek seferde en fazla 2 saat, günde toplam 4 saat etüt masası rezerve edebilirsin.',

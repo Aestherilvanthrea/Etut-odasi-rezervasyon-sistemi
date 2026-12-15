@@ -4,50 +4,6 @@ const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
 export const BUILTIN_ACCOUNTS = [
   {
-    id: 'stu-1',
-    role: 'student',
-    username: '250710087',
-    name: 'Nisanur Gündüz',
-    initials: 'NG',
-    studentNo: '250710087',
-    block: 'A Blok · Oda 204',
-    salt: '9b2806c99cc535c8a1ecf64be7f3dc64',
-    passwordHash: '7998d151785a329f8b48956488b756047dab37ebe9ba978ab06ab3f70f95a001'
-  },
-  {
-    id: 'stu-2',
-    role: 'student',
-    username: '250710061',
-    name: 'Sümeyye Kazan',
-    initials: 'SK',
-    studentNo: '250710061',
-    block: 'A Blok · Oda 112',
-    salt: '32554c79608e7d0cb4e6ae2b9e0778fd',
-    passwordHash: '81f4382a8417099e6a8893c6ee57ef034d309e5aa99d0a8995dca74f184c767a'
-  },
-  {
-    id: 'stu-3',
-    role: 'student',
-    username: '250710033',
-    name: 'Furkan Samet Çayır',
-    initials: 'FÇ',
-    studentNo: '250710033',
-    block: 'B Blok · Oda 308',
-    salt: '5083629c168b4aec00a4a40604c5e3d1',
-    passwordHash: '16235ebf22a5c46212c6509d2a10cd1273892c1ede4fe93cdf057579f4144dc2'
-  },
-  {
-    id: 'stu-4',
-    role: 'student',
-    username: '240710073',
-    name: 'Seyit Mehmet Şahin',
-    initials: 'SŞ',
-    studentNo: '240710073',
-    block: 'B Blok · Oda 215',
-    salt: 'd9ba5c8b982d1a1267074fe35f0c616e',
-    passwordHash: '24c95e74c1a88fd6bf1d61dd980bfafcec7c6959f3cf9f9260aff6ca29917a89'
-  },
-  {
     id: 'stu-5',
     role: 'student',
     username: '250710070',

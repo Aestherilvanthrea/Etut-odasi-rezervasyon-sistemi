@@ -38,9 +38,9 @@ function loadStoreHarness() {
   return { context, store: context.YurtStore };
 }
 
-function setStudent(store, id = 'stu-1', studentNo = '250710087') {
+function setStudent(store, id = 'stu-5', studentNo = '250710070') {
   const st = store.getState();
-  st.currentUser = { id, role: 'student', username: studentNo, studentNo, name: 'Nisanur Gündüz', initials: 'NG' };
+  st.currentUser = { id, role: 'student', username: studentNo, studentNo, name: 'Deniz Furkan Taş', initials: 'DT' };
 }
 
 test('Tomorrow booking gets scheduled checkinOpenAt/checkinDeadlineAt and is not auto-cancelled now', () => {
@@ -85,8 +85,8 @@ test('Weekly 20h quota is enforced across 7-day window', () => {
     assert.equal(r2.ok, true);
   }
 
-  assert.equal(store.getStudentWeeklyUsedHours('stu-1'), 20);
-  assert.equal(store.getStudentWeeklyRemainingHours('stu-1'), 0);
+  assert.equal(store.getStudentWeeklyUsedHours('stu-5'), 20);
+  assert.equal(store.getStudentWeeklyRemainingHours('stu-5'), 0);
 
   // Day 6 booking must fail with WEEKLY_QUOTA_EXCEEDED
   const rOver = store.createReservation({ hallId: 'hall-a1', deskId: 'hall-a1-M01', date: dates[5].iso, startHour: 10, duration: 1 });
@@ -151,7 +151,7 @@ test('15-min break, early-checkout refund, 3 penalties -> 7-day suspension, and 
   // Simulate lock expiry
   lockRes.lock.expiresAt = Date.now() - 1000;
   store.processExpirations();
-  assert.equal(store.getActiveDeskLockForUser('stu-1'), null);
+  assert.equal(store.getActiveDeskLockForUser('stu-5'), null);
 
   // Booking -> check-in -> 15-min break -> early checkout refund
   const res = store.createReservation({ hallId: 'hall-a1', deskId: 'hall-a1-M02', date: today, startHour: 19, duration: 2 });
@@ -177,7 +177,7 @@ test('15-min break, early-checkout refund, 3 penalties -> 7-day suspension, and 
     assert.equal(r.ok, true);
     store.simulateTimeoutForReservation(r.reservation.id);
   }
-  const pen = store.getStudentPenalty('stu-1');
+  const pen = store.getStudentPenalty('stu-5');
   assert.equal(pen.points, 3);
   assert.equal(pen.isSuspended, true);
 

@@ -61,42 +61,6 @@
   // Sistem kullanıcıları (yalnızca görüntüleme amaçlı; şifreler sunucuda saklanır)
   const DEMO_USERS = [
     {
-      id: 'stu-1',
-      role: 'student',
-      username: '250710087',
-      name: 'Nisanur Gündüz',
-      initials: 'NG',
-      studentNo: '250710087',
-      block: 'A Blok · Oda 204'
-    },
-    {
-      id: 'stu-2',
-      role: 'student',
-      username: '250710061',
-      name: 'Sümeyye Kazan',
-      initials: 'SK',
-      studentNo: '250710061',
-      block: 'A Blok · Oda 112'
-    },
-    {
-      id: 'stu-3',
-      role: 'student',
-      username: '250710033',
-      name: 'Furkan Samet Çayır',
-      initials: 'FÇ',
-      studentNo: '250710033',
-      block: 'B Blok · Oda 308'
-    },
-    {
-      id: 'stu-4',
-      role: 'student',
-      username: '240710073',
-      name: 'Seyit Mehmet Şahin',
-      initials: 'SŞ',
-      studentNo: '240710073',
-      block: 'B Blok · Oda 215'
-    },
-    {
       id: 'stu-5',
       role: 'student',
       username: '250710070',

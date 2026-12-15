@@ -54,12 +54,12 @@ test('Auth: valid login sets HttpOnly cookie and strips secrets; /me and /logout
   const env = makeEnv(kv);
 
   const res = await loginPost({
-    request: jsonReq('https://example.com/api/auth/login', 'POST', { username: '250710087', password: '123456' }),
+    request: jsonReq('https://example.com/api/auth/login', 'POST', { username: '250710070', password: '123456' }),
     env
   });
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.user.studentNo, '250710087');
+  assert.equal(data.user.studentNo, '250710070');
   assert.equal(data.user.password, undefined);
   assert.equal(data.user.passwordHash, undefined);
   assert.equal(data.user.salt, undefined);
@@ -84,7 +84,7 @@ test('Auth: 5 consecutive wrong passwords lock account with 429', async () => {
 
   for (let i = 1; i <= 4; i++) {
     const r = await loginPost({
-      request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710087', password: 'wrong' }),
+      request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710070', password: 'wrong' }),
       env
     });
     assert.equal(r.status, 401);
@@ -94,7 +94,7 @@ test('Auth: 5 consecutive wrong passwords lock account with 429', async () => {
   }
 
   const r5 = await loginPost({
-    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710087', password: 'wrong' }),
+    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710070', password: 'wrong' }),
     env
   });
   assert.equal(r5.status, 429);
@@ -103,7 +103,7 @@ test('Auth: 5 consecutive wrong passwords lock account with 429', async () => {
 
   // Even correct password is blocked while locked
   const r6 = await loginPost({
-    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710087', password: '123456' }),
+    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710070', password: '123456' }),
     env
   });
   assert.equal(r6.status, 429);
@@ -120,7 +120,7 @@ test('Auth: register validates input (400), rejects duplicates (409), hashes pas
   assert.equal(badRes.status, 400);
 
   const dupBuiltin = await registerPost({
-    request: jsonReq('http://127.0.0.1:8788/api/auth/register', 'POST', { name: 'Test User', studentNo: '250710087', password: 'password1' }),
+    request: jsonReq('http://127.0.0.1:8788/api/auth/register', 'POST', { name: 'Test User', studentNo: '250710070', password: 'password1' }),
     env
   });
   assert.equal(dupBuiltin.status, 409);
@@ -225,7 +225,7 @@ test('State API: enforces auth (401), schema (400), size (413), revision (409), 
 
   // Log in as student
   const stuLogin = await loginPost({
-    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710087', password: '123456' }),
+    request: jsonReq('http://127.0.0.1:8788/api/auth/login', 'POST', { username: '250710070', password: '123456' }),
     env
   });
   const stuCookie = extractSessionCookie(stuLogin);

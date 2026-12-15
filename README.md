@@ -45,14 +45,8 @@ Paylaşımlı durum (`STATE_KV`), kullanıcı hesapları ve brute-force kilitlem
 
 ## Demo Hesapları
 
-- **Öğrenciler (şifre: `123456`):**
-  - `250710087` — Nisanur Gündüz (A Blok · Oda 204)
-  - `250710061` — Sümeyye Kazan (A Blok · Oda 112)
-  - `250710033` — Furkan Samet Çayır (B Blok · Oda 308)
-  - `240710073` — Seyit Mehmet Şahin (B Blok · Oda 215)
-  - `250710070` — Deniz Furkan Taş (C Blok · Oda 105)
-- **Yurt Görevlisi (Admin):**
-  - `gorevli` / `admin123`
+- **Öğrenci:** `250710070` / `123456` — Deniz Furkan Taş (C Blok · Oda 105)
+- **Yurt Görevlisi (Admin):** `gorevli` / `admin123`
 
 ## Güvenlik Sınırları
 
