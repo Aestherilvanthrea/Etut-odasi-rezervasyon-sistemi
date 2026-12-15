@@ -139,6 +139,7 @@
           { id: 'closures', icon: '🔒', label: 'Kapatma & Aralıklar', href: pageUrl('admin/closures.html') },
           { id: 'qrlabels', icon: '🏷️', label: 'QR Etiketler', href: pageUrl('admin/qr-labels.html') },
           { id: 'sessions', icon: '⏱', label: 'Oturumlar', href: pageUrl('admin/sessions.html') },
+          { id: 'announcements', icon: '📢', label: 'Duyuru & Arıza', href: pageUrl('admin/announcements.html') },
           { id: 'logs', icon: '📜', label: 'Kayıtlar', href: pageUrl('admin/logs.html') }
         ]
       : [

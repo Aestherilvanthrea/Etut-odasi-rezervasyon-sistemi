@@ -30,6 +30,7 @@
     const startHour = state.ui.selectedStartHour ?? 19;
     const duration = state.ui.selectedDuration ?? 2;
     const penalty = global.YurtStore.getStudentPenalty(state.currentUser.id);
+    const pinnedAnnouncements = (state.announcements || []).filter(a => a.pinned);
 
     return `
       <div class="page-header">
@@ -39,6 +40,13 @@
         </div>
         <span class="kvkk-pill">🔒 KVKK Uyumlu · İsimler Gizli</span>
       </div>
+
+      ${pinnedAnnouncements.map(a => `
+        <div class="alert-box info" style="margin-bottom:14px;">
+          <strong style="display:block; margin-bottom:4px;">📌 ${escapeHtml(a.title)}</strong>
+          <p class="muted-note" style="margin:0;">${escapeHtml(a.content)}</p>
+        </div>
+      `).join('')}
 
       ${penalty.isSuspended ? `
         <div class="alert-box danger">
@@ -97,7 +105,8 @@
     const selectedHour = state.ui.selectedStartHour;
     const selectedDuration = state.ui.selectedDuration;
     const remainingHours = global.YurtStore.getStudentRemainingHours(state.currentUser.id, selectedDate);
-    const quotaExceeded = remainingHours === 0 || remainingHours < selectedDuration;
+    const weeklyRemaining = global.YurtStore.getStudentWeeklyRemainingHours(state.currentUser.id);
+    const quotaExceeded = remainingHours === 0 || remainingHours < selectedDuration || weeklyRemaining === 0 || weeklyRemaining < selectedDuration;
 
     return `
       <div class="narrow-panel">
@@ -175,10 +184,15 @@
 
           <div class="quota-box ${remainingHours === 0 ? 'exceeded' : ''}">
             <span>${remainingHours === 0 ? 'Günlük 4 saatlik hakkını doldurdun' : 'Bugün kalan hakkın'}</span>
-            <strong>${remainingHours} saat</strong>
+            <strong>${remainingHours} saat / 4 saat</strong>
+          </div>
+          <div class="quota-box ${weeklyRemaining === 0 ? 'exceeded' : ''}" style="margin-top:-6px;">
+            <span>${weeklyRemaining === 0 ? 'Haftalık 20 saatlik hakkını doldurdun' : 'Haftalık kalan hakkın'}</span>
+            <strong>${weeklyRemaining} saat / 20 saat</strong>
           </div>
           ${remainingHours === 0 ? '<p class="muted-note" style="color:#fca5a5; margin:-8px 0 14px;">Bugün için yeni randevu alamazsın. Diğer günlerden seçim yapabilirsin.</p>' : ''}
           ${remainingHours > 0 && remainingHours < selectedDuration ? `<p class="muted-note" style="color:#fde68a; margin:-8px 0 14px;">Kalan günlük hakkın ${remainingHours} saat olduğu için 1 saat seçmelisin.</p>` : ''}
+          ${weeklyRemaining < selectedDuration ? `<p class="muted-note" style="color:#fca5a5; margin:-8px 0 14px;">Haftalık 20 saat kotası nedeniyle kalan hakkın: ${weeklyRemaining} saat.</p>` : ''}
           ${global.YurtStore.isSlotBlockedByCleaning(selectedHour, selectedDuration) ? '<p class="muted-note" style="color:#fca5a5; margin:-8px 0 14px;">Seçilen saat aralığı 01:00 - 02:00 temizlik saati ile çakışıyor.</p>' : ''}
 
           <button
@@ -242,6 +256,17 @@
               <span class="switch-track"></span>
             </label>
 
+            <label class="toggle-switch-label">
+              <span>🪟 Pencere kenarı</span>
+              <input
+                type="checkbox"
+                class="toggle-switch-input"
+                data-action="toggle-window"
+                ${state.ui.onlyWindow ? 'checked' : ''}
+              />
+              <span class="switch-track"></span>
+            </label>
+
             <div class="view-mode-switch" role="group" aria-label="Görünüm modu">
               <button
                 type="button"
@@ -270,6 +295,7 @@
             startHour: state.ui.selectedStartHour,
             duration: state.ui.selectedDuration,
             onlyOutlets: state.ui.onlyOutlets,
+            onlyWindow: state.ui.onlyWindow,
             viewMode: state.ui.deskViewMode,
             selectedDeskId: state.ui.selectedDeskId,
             isAdmin: false
@@ -313,6 +339,8 @@
       global.YurtStore.getStudentRemainingHours(state.currentUser.id, dateObj.iso) - state.ui.selectedDuration
     );
     const hasError = state.ui.bookingConflictError;
+    const myLock = global.YurtStore.getActiveDeskLockForUser(state.currentUser.id);
+    const lockRemMs = myLock ? Math.max(0, myLock.expiresAt - Date.now()) : 0;
 
     if (!desk && !hasError) {
       return renderDeskSelectStep(state);
@@ -329,6 +357,13 @@
             </div>
           </div>
         </div>
+
+        ${myLock && !hasError ? `
+          <div class="alert-box warning" style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+            <span>🔒 Masa senin için geçici olarak kilitlendi</span>
+            <strong data-countdown-target="${myLock.expiresAt}" style="font-variant-numeric:tabular-nums;">${global.YurtLayout.formatCountdown(lockRemMs)}</strong>
+          </div>
+        ` : ''}
 
         <div class="card">
           ${hasError ? `
@@ -433,7 +468,23 @@
         bookingConflictError: false
       });
     } else if (action === 'goto-step') {
-      global.YurtStore.updateUI({ bookingStep: actionEl.dataset.step, bookingConflictError: false });
+      const nextStep = actionEl.dataset.step;
+      if (nextStep === 'confirm') {
+        const lockRes = global.YurtStore.acquireDeskLock({
+          hallId: state.ui.selectedHallId,
+          deskId: state.ui.selectedDeskId,
+          date: state.ui.selectedDate,
+          startHour: state.ui.selectedStartHour,
+          duration: state.ui.selectedDuration
+        });
+        if (!lockRes.ok) {
+          showToast(lockRes.message, 'error');
+          return;
+        }
+      } else if (state.ui.bookingStep === 'confirm') {
+        global.YurtStore.releaseDeskLock();
+      }
+      global.YurtStore.updateUI({ bookingStep: nextStep, bookingConflictError: false });
     } else if (action === 'select-date') {
       global.YurtStore.updateUI({ selectedDate: actionEl.dataset.date, selectedDeskId: null });
     } else if (action === 'select-hour') {
@@ -462,6 +513,8 @@
   document.addEventListener('change', (e) => {
     if (e.target.dataset.action === 'toggle-outlets') {
       global.YurtStore.updateUI({ onlyOutlets: e.target.checked, selectedDeskId: null });
+    } else if (e.target.dataset.action === 'toggle-window') {
+      global.YurtStore.updateUI({ onlyWindow: e.target.checked, selectedDeskId: null });
     } else if (e.target.dataset.action === 'toggle-race-sim') {
       global.YurtStore.updateUI({ simulateRaceConflict: e.target.checked });
     }

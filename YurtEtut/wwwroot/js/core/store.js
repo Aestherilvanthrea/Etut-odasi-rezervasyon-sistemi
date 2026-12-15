@@ -23,6 +23,7 @@
       selectedStartHour: 19,
       selectedDuration: 2,
       onlyOutlets: false,
+      onlyWindow: false,
       deskViewMode: 'floorplan', // 'floorplan' | 'grid'
       selectedDeskId: null,
       bookingConflictError: false,
@@ -49,7 +50,29 @@
       authSecurity: {}, // { [username]: { failedAttempts: number, lockedUntil: number|null } }
       halls: clone(global.YurtData.INITIAL_HALLS),
       reservations: global.YurtData.buildSeedReservations(todayIso),
+      deskLocks: [], // 120 saniyelik geçici onay kilidi: { deskId, hallId, date, startHour, duration, userId, expiresAt }
       studentPenalties: {}, // { [studentId]: { points: number, suspendedUntil: number|null } }
+      announcements: [
+        {
+          id: 'ann-seed-1',
+          title: 'Gece Genel Temizlik Saatleri (01:00 - 02:00)',
+          content: 'Yükseköğrenim Yurtları Yönergesi gereği tüm etüt salonları her gece 01:00 - 02:00 saatleri arasında temizlik nedeniyle kapalıdır.',
+          hallId: 'all',
+          pinned: true,
+          author: 'Yurt Yönetimi',
+          createdAt: Date.now() - 86400 * 1000
+        },
+        {
+          id: 'ann-seed-2',
+          title: 'QR Yoklama ve 15 Dakika Kuralı',
+          content: 'Randevu başlangıcından 10 dakika önce yoklama penceresi açılır; 15 dakika içinde QR check-in yapılmayan masalar otomatik iptal edilir.',
+          hallId: 'all',
+          pinned: false,
+          author: 'Yurt Görevlisi',
+          createdAt: Date.now() - 43200 * 1000
+        }
+      ],
+      faultReports: [],
       closures: [
         {
           id: 'cls-seed-clean-a',
@@ -128,7 +151,10 @@
       authSecurity: raw.authSecurity && typeof raw.authSecurity === 'object' ? raw.authSecurity : {},
       halls: Array.isArray(raw.halls) ? raw.halls : fallback.halls,
       reservations: Array.isArray(raw.reservations) ? raw.reservations : fallback.reservations,
+      deskLocks: Array.isArray(raw.deskLocks) ? raw.deskLocks : [],
       studentPenalties: raw.studentPenalties && typeof raw.studentPenalties === 'object' ? raw.studentPenalties : {},
+      announcements: Array.isArray(raw.announcements) ? raw.announcements : fallback.announcements,
+      faultReports: Array.isArray(raw.faultReports) ? raw.faultReports : [],
       closures: Array.isArray(raw.closures) ? raw.closures : fallback.closures,
       notifications: Array.isArray(raw.notifications) ? raw.notifications : fallback.notifications,
       auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : fallback.auditLogs,
@@ -522,6 +548,22 @@
     return Math.max(0, 4 - getStudentUsedHours(studentId, dateIso));
   }
 
+  // Haftalık kota hesabı (BR-02: 7 günlük pencerede en fazla 20 saat)
+  function getStudentWeeklyUsedHours(studentId) {
+    const validDates = new Set(global.YurtData.buildDateWindow().map(d => d.iso));
+    return state.reservations
+      .filter(r =>
+        r.studentId === studentId &&
+        validDates.has(r.date) &&
+        ['pending_checkin', 'checked_in', 'on_break', 'completed', 'cancelled_late_burn'].includes(r.status)
+      )
+      .reduce((sum, r) => sum + (typeof r.effectiveDuration === 'number' ? r.effectiveDuration : r.duration), 0);
+  }
+
+  function getStudentWeeklyRemainingHours(studentId) {
+    return Math.max(0, 20 - getStudentWeeklyUsedHours(studentId));
+  }
+
   function getStudentPenalty(studentId) {
     const rec = state.studentPenalties?.[studentId] || { points: 0, suspendedUntil: null };
     if (rec.suspendedUntil && rec.suspendedUntil <= Date.now()) {
@@ -604,6 +646,20 @@
       return { status: 'occupied', reservation: res };
     }
 
+    // 120 sn geçici onay kilidi kontrolü (FR-09)
+    const now = Date.now();
+    const lock = (state.deskLocks || []).find(l =>
+      l &&
+      l.expiresAt > now &&
+      l.hallId === hallId &&
+      l.deskId === deskId &&
+      l.date === dateIso &&
+      hoursOverlap(startHour, duration, l.startHour, l.duration)
+    );
+    if (lock && lock.userId !== state.currentUser?.id) {
+      return { status: 'locked', reason: 'Başka bir öğrenci onay aşamasında (120 sn kilit)', lock };
+    }
+
     return { status: 'available' };
   }
 
@@ -664,6 +720,15 @@
         ok: false,
         code: 'QUOTA_EXCEEDED',
         message: `Günlük 4 saatlik hakkın yetersiz. Kalan hakkın: ${remaining} saat.`
+      };
+    }
+
+    const weeklyRemaining = getStudentWeeklyRemainingHours(user.id);
+    if (weeklyRemaining < duration) {
+      return {
+        ok: false,
+        code: 'WEEKLY_QUOTA_EXCEEDED',
+        message: `Haftalık 20 saatlik hakkın yetersiz. Kalan hakkın: ${weeklyRemaining} saat.`
       };
     }
 
@@ -768,6 +833,7 @@
     };
 
     state.reservations.unshift(reservation);
+    state.deskLocks = (state.deskLocks || []).filter(l => l.userId !== user.id);
     state.ui.bookingConflictError = false;
     state.ui.selectedDeskId = null;
     state.ui.studentTab = 'appointments';
@@ -971,7 +1037,145 @@
     return { ok: true };
   }
 
-  // Zamanlayıcı & Lazy Evaluation (SG-02: 15 dk check-in, SG-04: 15 dk mola)
+  function acquireDeskLock({ hallId, deskId, date, startHour, duration }) {
+    const user = state.currentUser;
+    if (!user) return { ok: false, message: 'Oturum bulunamadı.' };
+    const now = Date.now();
+    state.deskLocks = (state.deskLocks || []).filter(l => l && l.expiresAt > now && l.userId !== user.id);
+
+    const conflict = state.deskLocks.find(l =>
+      l.hallId === hallId &&
+      l.deskId === deskId &&
+      l.date === date &&
+      hoursOverlap(startHour, duration, l.startHour, l.duration)
+    );
+    if (conflict) {
+      return { ok: false, message: 'Bu masa şu anda başka bir öğrenci tarafından onay aşamasında kilitli.' };
+    }
+
+    const lock = {
+      deskId,
+      hallId,
+      date,
+      startHour,
+      duration,
+      userId: user.id,
+      expiresAt: now + 120 * 1000
+    };
+    state.deskLocks.push(lock);
+    notify({ immediate: true });
+    return { ok: true, lock };
+  }
+
+  function releaseDeskLock() {
+    const user = state.currentUser;
+    if (!user) return;
+    const before = (state.deskLocks || []).length;
+    state.deskLocks = (state.deskLocks || []).filter(l => l && l.userId !== user.id);
+    if (state.deskLocks.length !== before) {
+      notify({ immediate: true });
+    }
+  }
+
+  function getActiveDeskLockForUser(userId) {
+    const now = Date.now();
+    return (state.deskLocks || []).find(l => l && l.userId === userId && l.expiresAt > now) || null;
+  }
+
+  function addAnnouncement({ title, content, hallId = 'all', pinned = false }) {
+    const cleanTitle = String(title || '').trim();
+    const cleanContent = String(content || '').trim();
+    if (!cleanTitle || !cleanContent) {
+      return { ok: false, message: 'Başlık ve içerik zorunludur.' };
+    }
+    if (!Array.isArray(state.announcements)) state.announcements = [];
+    const ann = {
+      id: `ann-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      title: cleanTitle,
+      content: cleanContent,
+      hallId: hallId || 'all',
+      pinned: !!pinned,
+      author: state.currentUser?.name || 'Yurt Görevlisi',
+      createdAt: Date.now()
+    };
+    state.announcements.unshift(ann);
+    addAuditLog(ann.author, 'announcement', `Yeni duyuru yayınlandı: "${cleanTitle}"`);
+    notify({ immediate: true });
+    return { ok: true, announcement: ann };
+  }
+
+  function toggleAnnouncementPin(id) {
+    const ann = (state.announcements || []).find(a => a.id === id);
+    if (!ann) return false;
+    ann.pinned = !ann.pinned;
+    notify({ immediate: true });
+    return true;
+  }
+
+  function deleteAnnouncement(id) {
+    state.announcements = (state.announcements || []).filter(a => a.id !== id);
+    addAuditLog(state.currentUser?.name || 'Yurt Görevlisi', 'announcement', 'Bir duyuru kaldırıldı.');
+    notify({ immediate: true });
+    return true;
+  }
+
+  function submitFaultReport({ hallId, deskId, category, description }) {
+    const user = state.currentUser;
+    if (!user) return { ok: false, message: 'Oturum bulunamadı.' };
+    const hall = state.halls.find(h => h.id === hallId);
+    const desk = hall?.desks.find(d => d.id === deskId);
+    const cleanDesc = String(description || '').trim();
+    if (!hall || !desk) return { ok: false, message: 'Lütfen geçerli bir salon ve masa seçin.' };
+    if (cleanDesc.length < 5) return { ok: false, message: 'Lütfen arıza açıklamasını en az 5 karakter yazın.' };
+
+    if (!Array.isArray(state.faultReports)) state.faultReports = [];
+    const report = {
+      id: `fault-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      hallId: hall.id,
+      hallName: hall.shortName || hall.name,
+      deskId: desk.id,
+      deskCode: desk.code,
+      category: category || 'Diğer',
+      description: cleanDesc,
+      studentId: user.id,
+      studentNo: user.studentNo || user.username,
+      status: 'open',
+      resolutionNote: '',
+      createdAt: Date.now(),
+      resolvedAt: null
+    };
+    state.faultReports.unshift(report);
+    addAuditLog(user.name, 'fault', `${hall.shortName} · Masa ${desk.code} için arıza bildirimi (${report.category}).`);
+    notify({ immediate: true });
+    return { ok: true, report };
+  }
+
+  function setFaultReportInMaintenance(reportId) {
+    const rep = (state.faultReports || []).find(r => r.id === reportId);
+    if (!rep) return { ok: false };
+    rep.status = 'in_maintenance';
+    const hall = state.halls.find(h => h.id === rep.hallId);
+    const desk = hall?.desks.find(d => d.id === rep.deskId);
+    if (desk && !desk.maintenanceClosed) {
+      toggleDeskMaintenance(rep.hallId, rep.deskId, `${rep.category}: ${rep.description}`);
+    } else {
+      notify({ immediate: true });
+    }
+    return { ok: true };
+  }
+
+  function resolveFaultReport(reportId, resolutionNote) {
+    const rep = (state.faultReports || []).find(r => r.id === reportId);
+    if (!rep) return { ok: false };
+    rep.status = 'resolved';
+    rep.resolutionNote = String(resolutionNote || '').trim() || 'Görevli tarafından çözüldü.';
+    rep.resolvedAt = Date.now();
+    addAuditLog(state.currentUser?.name || 'Yurt Görevlisi', 'fault_resolved', `${rep.hallName} · Masa ${rep.deskCode} arıza bildirimi çözüldü: ${rep.resolutionNote}`);
+    notify({ immediate: true });
+    return { ok: true };
+  }
+
+  // Zamanlayıcı & Lazy Evaluation (SG-02: 15 dk check-in, SG-04: 15 dk mola, FR-09: 120 sn kilit)
   function processExpirations() {
     const now = Date.now();
     let changed = false;
@@ -1013,6 +1217,24 @@
         addAuditLog('Sistem', 'complete', `Masa ${res.deskCode} çalışma süresi tamamlandı.`);
       }
     });
+
+    if (Array.isArray(state.deskLocks) && state.deskLocks.length > 0) {
+      const beforeLocks = state.deskLocks.length;
+      const myExpired = state.currentUser
+        ? state.deskLocks.some(l => l && l.userId === state.currentUser.id && l.expiresAt <= now)
+        : false;
+      state.deskLocks = state.deskLocks.filter(l => l && l.expiresAt > now);
+      if (state.deskLocks.length !== beforeLocks) {
+        changed = true;
+      }
+      if (myExpired && state.ui.bookingStep === 'confirm') {
+        state.ui.bookingStep = 'desks';
+        state.ui.selectedDeskId = null;
+        if (global.YurtLayout && typeof global.YurtLayout.showToast === 'function') {
+          global.YurtLayout.showToast('120 saniyelik masa kilidi doldu, lütfen tekrar masa seçin.', 'info');
+        }
+      }
+    }
 
     if (changed) notify();
     return changed;
@@ -1252,6 +1474,24 @@
         changed = true;
       }
     });
+    if (Array.isArray(state.deskLocks) && state.deskLocks.length > 0) {
+      const beforeLocks = state.deskLocks.length;
+      const myExpired = state.currentUser
+        ? state.deskLocks.some(l => l && l.userId === state.currentUser.id && l.expiresAt <= now)
+        : false;
+      state.deskLocks = state.deskLocks.filter(l => l && l.expiresAt > now);
+      if (state.deskLocks.length !== beforeLocks) {
+        changed = true;
+      }
+      if (myExpired && state.ui.bookingStep === 'confirm') {
+        state.ui.bookingStep = 'desks';
+        state.ui.selectedDeskId = null;
+        if (global.YurtLayout && typeof global.YurtLayout.showToast === 'function') {
+          global.YurtLayout.showToast('120 saniyelik masa kilidi doldu, lütfen tekrar masa seçin.', 'info');
+        }
+      }
+    }
+
     if (changed) notify();
   }
 
@@ -1284,6 +1524,17 @@
     isSlotBlockedByCleaning,
     getStudentUsedHours,
     getStudentRemainingHours,
+    getStudentWeeklyUsedHours,
+    getStudentWeeklyRemainingHours,
+    acquireDeskLock,
+    releaseDeskLock,
+    getActiveDeskLockForUser,
+    addAnnouncement,
+    toggleAnnouncementPin,
+    deleteAnnouncement,
+    submitFaultReport,
+    setFaultReportInMaintenance,
+    resolveFaultReport,
     getStudentPenalty,
     adminResetPenalty,
     getDeskStatusForSlot,

@@ -71,7 +71,7 @@
         <circle cx="58" cy="23" r="3.5" fill="#78350f"/>
         <path d="M64.5 23H67" stroke="#fef3c7" stroke-width="2" stroke-linecap="round"/>
       `;
-    } else if (effective === 'closed') {
+    } else if (effective === 'closed' || effective === 'locked') {
       deskFill = '#334155';
       deskStroke = '#64748b';
       chairFill = '#475569';
@@ -105,6 +105,7 @@
       case 'available': return 'Boş';
       case 'occupied': return 'Dolu';
       case 'on_break': return 'Molada';
+      case 'locked': return 'Kilitli';
       case 'closed': return 'Kapalı';
       default: return 'Boş';
     }
@@ -126,6 +127,7 @@
       startHour,
       duration,
       onlyOutlets = false,
+      onlyWindow = false,
       viewMode = 'floorplan',
       selectedDeskId = null,
       isAdmin = false
@@ -133,7 +135,7 @@
 
     const desksWithStatus = hall.desks.map(desk => {
       const slot = global.YurtStore.getDeskStatusForSlot(hall.id, desk.id, date, startHour, duration);
-      const matchesOutletFilter = !onlyOutlets || desk.hasOutlet;
+      const matchesOutletFilter = (!onlyOutlets || desk.hasOutlet) && (!onlyWindow || desk.isWindow);
       return {
         desk,
         status: slot.status,
@@ -143,17 +145,17 @@
       };
     });
 
-    if (onlyOutlets && !isAdmin) {
-      const hasAvailableOutlet = desksWithStatus.some(
-        item => item.desk.hasOutlet && item.status === 'available'
+    if ((onlyOutlets || onlyWindow) && !isAdmin) {
+      const hasAvailableMatch = desksWithStatus.some(
+        item => item.matchesOutletFilter && item.status === 'available'
       );
-      if (!hasAvailableOutlet) {
+      if (!hasAvailableMatch) {
         return `
           <div class="alert-box warning" style="text-align:center; padding: 26px 18px;">
-            <div style="font-size:1.5rem; margin-bottom:6px;">⚡</div>
-            <strong>Uygun prizli masa bulunamadı</strong>
+            <div style="font-size:1.5rem; margin-bottom:6px;">🔎</div>
+            <strong>Uygun masa bulunamadı</strong>
             <p class="muted-note" style="margin:6px 0 0;">
-              Seçtiğiniz tarih ve saat aralığında boş prizli masa kalmamış. Priz filtresini kapatabilir veya farklı saat/salon seçebilirsiniz.
+              Seçtiğiniz filtrelerle eşleşen boş masa kalmamış. Filtreleri kapatabilir veya farklı saat/salon seçebilirsiniz.
             </p>
           </div>
         `;
@@ -167,7 +169,7 @@
             const isSelected = selectedDeskId === desk.id;
             const clickable = isAdmin || (status === 'available' && matchesOutletFilter);
             const dimmed = !matchesOutletFilter ? 'dimmed' : '';
-            const cls = isSelected ? 'selected' : status;
+            const cls = isSelected ? 'selected' : (status === 'locked' ? 'closed' : status);
             const label = statusLabelText(status, isSelected);
             const title = isAdmin
               ? `${desk.code} · ${desk.zone} · ${desk.hasOutlet ? 'Prizli' : 'Prizsiz'} (${label})`
@@ -210,7 +212,7 @@
               const isSelected = selectedDeskId === desk.id;
               const clickable = isAdmin || (status === 'available' && matchesOutletFilter);
               const dimmed = !matchesOutletFilter ? 'dimmed' : '';
-              const cls = isSelected ? 'selected' : status;
+              const cls = isSelected ? 'selected' : (status === 'locked' ? 'closed' : status);
               const label = statusLabelText(status, isSelected);
               const tooltip = isAdmin
                 ? `${desk.code} (${desk.zone}) - ${label}`
