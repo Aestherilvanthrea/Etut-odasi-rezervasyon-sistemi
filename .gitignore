@@ -8,3 +8,6 @@ publish/
 *firebase-adminsdk*.json
 appsettings.Development.json
 Server/appsettings.Development.json
+
+.wrangler/
+.dev.vars

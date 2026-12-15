@@ -1,7 +1,4 @@
 <Solution>
-  <Folder Name="/Client/">
-    <Project Path="Client/StudyRoomReservation.Client.csproj" />
-  </Folder>
   <Folder Name="/Server/">
     <Project Path="Server/StudyRoomReservation.Server.csproj" />
   </Folder>
