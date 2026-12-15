@@ -56,7 +56,7 @@
         : 'Öğrenci numaran ve şifrenle giriş yap';
       usernameLabel.textContent = isAdmin ? 'Görevli Kullanıcı Adı' : 'Öğrenci numarası';
       usernameInput.placeholder = isAdmin ? 'gorevli' : '240710666';
-      usernameInput.value = isAdmin ? 'gorevli' : '240710666';
+      usernameInput.value = '';
       passwordInput.value = '';
       showError('');
       updateLockState();
@@ -66,7 +66,7 @@
   togglePwBtn.addEventListener('click', () => {
     const showing = passwordInput.type === 'text';
     passwordInput.type = showing ? 'password' : 'text';
-    togglePwBtn.textContent = showing ? '👁️' : '🙈';
+    togglePwBtn.textContent = showing ? '🙈' : '👁️';
   });
 
   usernameInput.addEventListener('input', () => {

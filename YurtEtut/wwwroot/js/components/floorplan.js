@@ -252,52 +252,35 @@
   function renderQrSvg(codeText, size, fgColor) {
     const px = size || 120;
     const fg = fgColor || '#0f2554';
-    const dim = 21;
-    const rects = [];
+    const text = String(codeText || 'YURT-ETUT');
 
-    function drawFinder(ox, oy) {
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 7; c++) {
-          const border = r === 0 || r === 6 || c === 0 || c === 6;
-          const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          if (border || center) {
-            rects.push(`<rect x="${ox + c}" y="${oy + r}" width="1" height="1" fill="${fg}"/>`);
+    if (typeof global.qrcode === 'function') {
+      const qr = global.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const count = qr.getModuleCount();
+      const margin = 2;
+      const dim = count + margin * 2;
+      const rects = [];
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            rects.push(`<rect x="${c + margin}" y="${r + margin}" width="1" height="1" fill="${fg}"/>`);
           }
         }
       }
-    }
-
-    drawFinder(0, 0);
-    drawFinder(dim - 7, 0);
-    drawFinder(0, dim - 7);
-
-    // Deterministik veri modülleri
-    let hash = 2166136261;
-    const str = String(codeText || 'YURT-ETUT');
-    for (let i = 0; i < str.length; i++) {
-      hash ^= str.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-
-    for (let r = 0; r < dim; r++) {
-      for (let c = 0; c < dim; c++) {
-        const inTopLeft = r < 8 && c < 8;
-        const inTopRight = r < 8 && c >= dim - 8;
-        const inBottomLeft = r >= dim - 8 && c < 8;
-        if (inTopLeft || inTopRight || inBottomLeft) continue;
-
-        hash ^= (r * 31 + c * 17);
-        hash = Math.imul(hash, 16777619);
-        if ((hash >>> 0) % 2 === 0) {
-          rects.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="${fg}"/>`);
-        }
-      }
+      return `
+        <svg width="${px}" height="${px}" viewBox="0 0 ${dim} ${dim}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-label="QR Kod ${escapeHtml(text)}">
+          <rect width="${dim}" height="${dim}" fill="#ffffff"/>
+          ${rects.join('')}
+        </svg>
+      `;
     }
 
     return `
-      <svg width="${px}" height="${px}" viewBox="0 0 ${dim} ${dim}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-label="QR Kod ${escapeHtml(str)}">
-        <rect width="${dim}" height="${dim}" fill="transparent"/>
-        ${rects.join('')}
+      <svg width="${px}" height="${px}" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="QR Kod">
+        <rect width="24" height="24" fill="#ffffff"/>
+        <text x="12" y="13" text-anchor="middle" font-size="4" fill="${fg}">QR</text>
       </svg>
     `;
   }

@@ -102,6 +102,29 @@
     }
   ];
 
+  function createQrToken(seedStr) {
+    if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(4);
+      global.crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(36).toUpperCase().padStart(2, '0')).join('').slice(0, 6);
+    }
+    let h = 2166136261;
+    const s = String(seedStr || '') + Date.now();
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+  }
+
+  function buildDeskQr(hallId, deskCode, existingToken) {
+    const hallTag = String(hallId || '').replace(/^hall-/i, '').toUpperCase();
+    const token = existingToken || createQrToken(`${hallId}-${deskCode}`);
+    const qrCode = `YE-${hallTag}-${deskCode}-${token}`;
+    const qrPayload = `YURT-ETUT|${hallId}|${deskCode}|${qrCode}`;
+    return { qrCode, qrPayload };
+  }
+
   function createDesksForHall(hallId, count, outletPattern, windowCols) {
     const desks = [];
     const cols = 5;
@@ -116,6 +139,8 @@
       else if (col === 0) zone = 'Duvar Priz Hattı';
       else if (row === 0) zone = 'Tahta Önü';
 
+      const qr = buildDeskQr(hallId, code);
+
       desks.push({
         id: `${hallId}-${code}`,
         hallId,
@@ -126,6 +151,8 @@
         zone,
         hasOutlet,
         isWindow,
+        qrCode: qr.qrCode,
+        qrPayload: qr.qrPayload,
         maintenanceClosed: false,
         maintenanceReason: ''
       });
@@ -259,6 +286,7 @@
   global.YurtData = {
     buildDateWindow,
     toLocalISODate,
+    buildDeskQr,
     TIME_SLOTS,
     DEMO_USERS,
     INITIAL_HALLS,

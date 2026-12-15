@@ -26,7 +26,7 @@
       if (!input) return;
       const showing = input.type === 'text';
       input.type = showing ? 'password' : 'text';
-      btn.textContent = showing ? '👁️' : '🙈';
+      btn.textContent = showing ? '🙈' : '👁️';
     });
   });
 

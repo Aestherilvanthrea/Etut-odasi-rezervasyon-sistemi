@@ -95,15 +95,6 @@
               </button>
             ` : ''}
 
-            <button
-              type="button"
-              class="icon-btn"
-              data-layout-action="switch-demo-role"
-              title="${isAdmin ? 'Öğrenci Görünümüne Geç' : 'Admin Paneline Geç'}"
-            >
-              ${isAdmin ? '🎓' : '🛡️'}
-            </button>
-
             <button type="button" class="icon-btn" data-layout-action="logout" title="Çıkış Yap">
               🚪
             </button>
@@ -224,17 +215,6 @@
     } else if (action === 'logout') {
       global.YurtStore.logout();
       window.location.href = pageUrl('index.html');
-    } else if (action === 'switch-demo-role') {
-      if (!state.currentUser) return;
-      const target = state.currentUser.role === 'admin'
-        ? { u: '240710666', p: '123456' }
-        : { u: 'gorevli', p: 'admin123' };
-      const res = await global.YurtStore.login(target.u, target.p);
-      if (res.ok) {
-        window.location.href = res.user.role === 'admin'
-          ? pageUrl('admin/overview.html')
-          : pageUrl('student/home.html');
-      }
     }
   });
 

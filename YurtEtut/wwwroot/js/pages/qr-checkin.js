@@ -274,19 +274,19 @@
           ` : `
             <form id="manual-code-form" class="card-stack">
               <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="manual-desk-code">Masa Kodu veya QR Metni</label>
+                <label class="form-label" for="manual-desk-code">Masa Kodu veya QR Kodu</label>
                 <input
                   id="manual-desk-code"
                   name="deskCode"
                   type="text"
                   class="form-input"
                   value="${escapeHtml(uiState.manualCode)}"
-                  placeholder="Örn: ${res.deskCode} veya YURT-ETUT|${res.hallId}|${res.deskCode}"
+                  placeholder="Örn: YE-A1-${res.deskCode}-... veya ${res.deskCode}"
                   autocomplete="off"
                   required
                 />
                 <span class="muted-note" style="display:block; margin-top:6px;">
-                  Masanın etiketindeki kodu (örn. <strong>${res.deskCode}</strong>) yazarak check-in yapabilirsin.
+                  Masanın etiketindeki benzersiz kodu (örn. <strong>YE-...</strong>) veya masa numarasını (<strong>${res.deskCode}</strong>) yazarak check-in yapabilirsin.
                 </span>
               </div>
               <button type="submit" class="btn btn-primary btn-full">

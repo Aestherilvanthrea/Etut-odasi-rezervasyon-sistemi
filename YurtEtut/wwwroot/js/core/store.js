@@ -156,6 +156,18 @@
       }
     });
 
+    normalized.halls.forEach(h => {
+      if (h && Array.isArray(h.desks)) {
+        h.desks.forEach(d => {
+          if (d && (!d.qrCode || !d.qrPayload)) {
+            const qr = global.YurtData.buildDeskQr(h.id, d.code);
+            d.qrCode = qr.qrCode;
+            d.qrPayload = qr.qrPayload;
+          }
+        });
+      }
+    });
+
     return normalized;
   }
 
@@ -722,34 +734,47 @@
       return { ok: false, message: 'Lütfen geçerli bir QR kodu veya masa kodu girin.' };
     }
 
-    // Hem "YURT-ETUT|hall-a1|M08" formatını hem de manuel "M08" / "8" kodunu destekle
+    const hall = state.halls.find(h => h.id === res.hallId);
+    const targetDesk = hall?.desks.find(d => d.id === res.deskId || d.code === res.deskCode);
+    const expectedQrCode = targetDesk?.qrCode ? targetDesk.qrCode.toUpperCase() : null;
+
+    // Hem "YURT-ETUT|hall-a1|M08|YE-A1-M08-..." hem "YE-A1-M08-..." hem de manuel "M08" / "8" kodunu destekle
     let scannedHallId = null;
     let scannedDeskCode = '';
+    let scannedQrToken = null;
+    let isMatched = false;
 
     if (rawScanned.toUpperCase().startsWith('YURT-ETUT|')) {
       const parts = rawScanned.split('|');
       scannedHallId = (parts[1] || '').trim().toLowerCase();
       scannedDeskCode = (parts[2] || '').trim().toUpperCase();
+      scannedQrToken = (parts[3] || '').trim().toUpperCase() || null;
+
+      const hallOk = scannedHallId === String(res.hallId).toLowerCase();
+      const deskOk = scannedDeskCode === res.deskCode.toUpperCase();
+      const tokenOk = !expectedQrCode || !scannedQrToken || scannedQrToken === expectedQrCode;
+      isMatched = hallOk && deskOk && tokenOk;
+    } else if (expectedQrCode && rawScanned.toUpperCase() === expectedQrCode) {
+      isMatched = true;
+      scannedDeskCode = res.deskCode.toUpperCase();
     } else {
       const upper = rawScanned.toUpperCase();
       const numMatch = upper.match(/^M?(\d{1,2})$/);
       scannedDeskCode = numMatch ? `M${String(Number(numMatch[1])).padStart(2, '0')}` : upper;
+      isMatched = scannedDeskCode === res.deskCode.toUpperCase();
     }
 
-    const hallMismatch = scannedHallId && scannedHallId !== String(res.hallId).toLowerCase();
-    const deskMismatch = scannedDeskCode !== res.deskCode.toUpperCase();
-
-    if (hallMismatch || deskMismatch) {
-      const displayCode = scannedHallId ? `${scannedHallId.toUpperCase()} / ${scannedDeskCode}` : scannedDeskCode;
+    if (!isMatched) {
+      const displayCode = scannedQrToken || (scannedHallId ? `${scannedHallId.toUpperCase()} / ${scannedDeskCode}` : scannedDeskCode);
       state.ui.qrFlow = { resId, step: 'wrong_desk', scannedCode: displayCode };
-      addAuditLog(state.currentUser?.name || 'Öğrenci', 'qr_wrong_desk', `Yanlış masa QR okutuldu (Beklenen: ${res.deskCode}, Okutulan: ${displayCode}).`);
+      addAuditLog(state.currentUser?.name || 'Öğrenci', 'qr_wrong_desk', `Yanlış veya geçersiz masa QR okutuldu (Beklenen: ${res.deskCode}, Okutulan: ${displayCode}).`);
       notify();
       return {
         ok: false,
         code: 'WRONG_DESK',
         expected: res.deskCode,
         scanned: displayCode,
-        message: `Rezerve ettiğiniz masa: ${res.deskCode}, okutulan masa: ${displayCode}.`
+        message: `Rezerve ettiğiniz masa: ${res.deskCode}, okutulan kod: ${displayCode}.`
       };
     }
 
@@ -952,6 +977,31 @@
     return true;
   }
 
+  function regenerateDeskQr(hallId, deskId) {
+    const hall = state.halls.find(h => h.id === hallId);
+    const desk = hall?.desks.find(d => d.id === deskId);
+    if (!desk) return { ok: false };
+    const qr = global.YurtData.buildDeskQr(hall.id, desk.code);
+    desk.qrCode = qr.qrCode;
+    desk.qrPayload = qr.qrPayload;
+    addAuditLog('Yurt Görevlisi', 'qr_regen', `${hall.shortName} · Masa ${desk.code} için yeni benzersiz QR kod üretildi (${qr.qrCode}).`);
+    notify();
+    return { ok: true, qrCode: qr.qrCode, qrPayload: qr.qrPayload };
+  }
+
+  function regenerateHallQrs(hallId) {
+    const hall = state.halls.find(h => h.id === hallId);
+    if (!hall) return { ok: false };
+    hall.desks.forEach(desk => {
+      const qr = global.YurtData.buildDeskQr(hall.id, desk.code);
+      desk.qrCode = qr.qrCode;
+      desk.qrPayload = qr.qrPayload;
+    });
+    addAuditLog('Yurt Görevlisi', 'qr_regen', `${hall.shortName} salonundaki ${hall.desks.length} masa için yeni benzersiz QR kodlar üretildi.`);
+    notify();
+    return { ok: true, count: hall.desks.length };
+  }
+
   // Admin: Salon anlık kapat / aç
   function toggleHallMaintenance(hallId, reason) {
     const hall = state.halls.find(h => h.id === hallId);
@@ -1148,6 +1198,8 @@
     triggerReminderPreview,
     toggleDeskMaintenance,
     toggleDeskOutlet,
+    regenerateDeskQr,
+    regenerateHallQrs,
     toggleHallMaintenance,
     addScheduledClosure,
     removeClosure,
