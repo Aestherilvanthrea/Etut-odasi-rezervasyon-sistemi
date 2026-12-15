@@ -102,12 +102,16 @@
     const deskLine = `Masa ${res.deskCode} · ${res.hasOutlet ? 'Prizli' : 'Prizsiz'} · ${escapeHtml(res.zone || 'Çalışma Alanı')}`;
 
     if (res.status === 'pending_checkin') {
-      const remMs = Math.max(0, res.checkinDeadlineAt - now);
-      const pct = Math.min(100, Math.round((remMs / (15 * 60 * 1000)) * 100));
+      const isBeforeWindow = !!(res.checkinOpenAt && now < res.checkinOpenAt);
+      const targetTs = isBeforeWindow ? res.checkinOpenAt : res.checkinDeadlineAt;
+      const remMs = Math.max(0, targetTs - now);
+      const pct = isBeforeWindow
+        ? 100
+        : Math.min(100, Math.round((remMs / (15 * 60 * 1000)) * 100));
       return `
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <span class="status-chip pending">Check-in bekliyor</span>
+            <span class="status-chip pending">${isBeforeWindow ? 'Planlandı' : 'Check-in bekliyor'}</span>
             <span class="muted-note">QR Check-in</span>
           </div>
 
@@ -116,8 +120,8 @@
           <div class="muted-note" style="font-weight:600; color:#fff; margin-top:2px;">${deskLine}</div>
 
           <div class="timer-display">
-            <div class="timer-label">Check-in için kalan süre</div>
-            <div class="timer-digits" data-countdown-target="${res.checkinDeadlineAt}">
+            <div class="timer-label">${isBeforeWindow ? 'Yoklama penceresi açılmasına kalan süre' : 'Check-in için kalan süre'}</div>
+            <div class="timer-digits" data-countdown-target="${targetTs}">
               ${formatCountdown(remMs)}
             </div>
           </div>
@@ -261,9 +265,14 @@
 
     const now = Date.now();
     const myRes = state.reservations.filter(r => r.studentId === state.currentUser.id);
-    const activeRes = myRes.find(r => ['pending_checkin', 'checked_in', 'on_break'].includes(r.status));
+    const activeList = myRes
+      .filter(r => ['pending_checkin', 'checked_in', 'on_break'].includes(r.status))
+      .sort((a, b) => {
+        if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+        return global.YurtStore.normalizeHour(a.startHour) - global.YurtStore.normalizeHour(b.startHour);
+      });
     const historyRes = myRes.filter(r => !['pending_checkin', 'checked_in', 'on_break'].includes(r.status));
-    const latestEnded = !activeRes && historyRes.length > 0 ? historyRes[0] : null;
+    const latestEnded = activeList.length === 0 && historyRes.length > 0 ? historyRes[0] : null;
     const showEventStatusCard = latestEnded && ['auto_cancelled', 'completed_break_timeout', 'cancelled_by_admin'].includes(latestEnded.status);
 
     const html = `
@@ -281,9 +290,9 @@
       ${state.ui.pushReminderBanner ? renderReminderBannerCard(state.ui.pushReminderBanner) : ''}
 
       <div class="appointments-grid">
-        <div>
-          ${activeRes
-            ? renderActiveReservationCard(activeRes, now)
+        <div class="card-stack">
+          ${activeList.length > 0
+            ? activeList.map(r => renderActiveReservationCard(r, now)).join('')
             : (showEventStatusCard ? renderEndedEventCard(latestEnded, state.currentUser.id) : `
               <div class="card" style="text-align:center; padding:34px 20px;">
                 <div style="font-size:2.1rem; margin-bottom:8px;">📅</div>

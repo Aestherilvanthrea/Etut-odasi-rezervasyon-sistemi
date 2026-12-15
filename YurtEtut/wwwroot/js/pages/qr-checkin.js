@@ -104,6 +104,10 @@
       uiState.step = 'success';
       uiState.scannedCode = res.deskCode;
       showToast('QR Check-in tamamlandı! İyi çalışmalar.', 'success');
+    } else if (result.code === 'TOO_EARLY') {
+      uiState.step = 'too_early';
+      uiState.checkinOpenAt = result.checkinOpenAt;
+      showToast(result.message, 'error');
     } else if (result.code === 'LOCATION_FAILED') {
       uiState.step = 'location_error';
       uiState.scannedCode = rawCode;
@@ -141,6 +145,36 @@
   function renderResultStep(res) {
     const startLabel = `${String(res.startHour).padStart(2, '0')}:00`;
     const timeRange = global.YurtStore.formatHourRange(res.startHour, res.duration);
+
+    if (uiState.step === 'too_early') {
+      const openTime = uiState.checkinOpenAt
+        ? new Date(uiState.checkinOpenAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+        : startLabel;
+      return `
+        <div class="narrow-panel">
+          <div class="page-header">
+            <div class="page-title-row">
+              <a href="appointments.html" class="back-btn" style="text-decoration:none;" aria-label="Geri">←</a>
+              <div>
+                <h1 class="page-title">QR Check-in</h1>
+                <p class="page-subtitle">${escapeHtml(res.hallName)} · Masa ${res.deskCode} · ${startLabel}</p>
+              </div>
+            </div>
+          </div>
+          <div class="card alert-box warning" style="text-align:center; padding:28px 22px;">
+            <div class="qr-circle-icon warning">⏱</div>
+            <h2 style="margin:12px 0 8px;">Yoklama Henüz Açılmadı</h2>
+            <p class="muted-note" style="color:#fff; margin:0 0 20px;">
+              QR check-in yalnızca seans başlangıcından 10 dakika önce açılır.<br/>
+              Açılış saati: <strong>${escapeHtml(openTime)}</strong> (${escapeHtml(res.date)})
+            </p>
+            <div class="card-stack">
+              <a href="appointments.html" class="btn btn-primary btn-full" style="text-decoration:none;">Randevulara Dön</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     if (uiState.step === 'wrong_desk') {
       return `

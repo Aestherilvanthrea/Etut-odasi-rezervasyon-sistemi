@@ -151,8 +151,15 @@
     }
 
     normalized.reservations.forEach(r => {
-      if (r && r.isSeed && r.date !== todayIso) {
+      if (!r) return;
+      if (r.isSeed && r.date !== todayIso) {
         r.date = todayIso;
+      }
+      if ((!r.sessionStartAt || !r.checkinOpenAt) && r.date && typeof r.startHour === 'number') {
+        const ts = getSessionTimestamps(r.date, r.startHour, r.duration || 1);
+        r.sessionStartAt = r.sessionStartAt || ts.sessionStartAt;
+        r.checkinOpenAt = r.checkinOpenAt || (ts.sessionStartAt - 10 * 60 * 1000);
+        r.sessionEndAt = r.sessionEndAt || ts.sessionEndAt;
       }
     });
 
@@ -258,6 +265,17 @@
     const b1 = normalizeHour(startB);
     const b2 = b1 + durB;
     return a1 < b2 && b1 < a2;
+  }
+
+  function getSessionTimestamps(dateIso, startHour, duration) {
+    const [y, m, d] = String(dateIso || '').split('-').map(Number);
+    const hr = Number(startHour);
+    const dur = Number(duration) || 1;
+    const dayOffset = hr < 9 ? 1 : 0;
+    const startDt = new Date(y, (m || 1) - 1, (d || 1) + dayOffset, hr, 0, 0, 0);
+    const sessionStartAt = startDt.getTime();
+    const sessionEndAt = sessionStartAt + dur * 60 * 60 * 1000;
+    return { sessionStartAt, sessionEndAt };
   }
 
   function formatHourRange(startHour, duration) {
@@ -635,6 +653,11 @@
       const now = Date.now();
       const hall = state.halls.find(h => h.id === hallId);
       const desk = hall?.desks.find(d => d.id === deskId);
+      const { sessionStartAt, sessionEndAt } = getSessionTimestamps(date, startHour, duration);
+      const checkinOpenAt = sessionStartAt - 10 * 60 * 1000;
+      const checkinDeadlineAt = (now >= sessionStartAt && now < sessionEndAt)
+        ? Math.min(sessionEndAt, now + 15 * 60 * 1000)
+        : sessionStartAt + 15 * 60 * 1000;
       state.reservations.push({
         id: `res-race-${now}`,
         hallId,
@@ -647,9 +670,11 @@
         duration,
         status: 'pending_checkin',
         createdAt: now,
-        checkinDeadlineAt: now + 15 * 60 * 1000,
+        sessionStartAt,
+        checkinOpenAt,
+        checkinDeadlineAt,
         checkedInAt: null,
-        sessionEndAt: now + duration * 60 * 60 * 1000,
+        sessionEndAt,
         breakUsed: false,
         breakStartedAt: null,
         breakDeadlineAt: null
@@ -679,6 +704,11 @@
     const hall = state.halls.find(h => h.id === hallId);
     const desk = hall.desks.find(d => d.id === deskId);
     const now = Date.now();
+    const { sessionStartAt, sessionEndAt } = getSessionTimestamps(date, startHour, duration);
+    const checkinOpenAt = sessionStartAt - 10 * 60 * 1000;
+    const checkinDeadlineAt = (now >= sessionStartAt && now < sessionEndAt)
+      ? Math.min(sessionEndAt, now + 15 * 60 * 1000)
+      : sessionStartAt + 15 * 60 * 1000;
 
     const reservation = {
       id: `res-${now}-${Math.floor(Math.random() * 1000)}`,
@@ -692,11 +722,13 @@
       date,
       startHour,
       duration,
-      status: 'pending_checkin', // Onay bekliyor (15 dk check-in penceresi)
+      status: 'pending_checkin', // Onay bekliyor (seans başlangıcında 15 dk check-in penceresi)
       createdAt: now,
-      checkinDeadlineAt: now + 15 * 60 * 1000,
+      sessionStartAt,
+      checkinOpenAt,
+      checkinDeadlineAt,
       checkedInAt: null,
-      sessionEndAt: now + duration * 60 * 60 * 1000,
+      sessionEndAt,
       breakUsed: false,
       breakStartedAt: null,
       breakDeadlineAt: null
@@ -726,6 +758,16 @@
     const res = state.reservations.find(r => r.id === resId);
     if (!res || res.status !== 'pending_checkin') {
       return { ok: false, message: 'Aktif bekleyen randevu bulunamadı.' };
+    }
+
+    const checkNow = Date.now();
+    if (res.checkinOpenAt && checkNow < res.checkinOpenAt) {
+      return {
+        ok: false,
+        code: 'TOO_EARLY',
+        checkinOpenAt: res.checkinOpenAt,
+        message: 'Yoklama penceresi henüz açılmadı. Seans başlangıcından 10 dakika önce QR okutabilirsiniz.'
+      };
     }
 
     if (!locationVerified || !wifiVerified) {
@@ -791,7 +833,9 @@
     const now = Date.now();
     res.status = 'checked_in';
     res.checkedInAt = now;
-    res.sessionEndAt = now + res.duration * 60 * 60 * 1000;
+    if (!res.sessionEndAt || res.sessionEndAt <= now) {
+      res.sessionEndAt = now + res.duration * 60 * 60 * 1000;
+    }
     state.ui.qrFlow = { resId, step: 'success', scannedCode: res.deskCode };
     addAuditLog(state.currentUser?.name || 'Öğrenci', 'checkin', `Masa ${res.deskCode} QR kod ve konum doğrulaması ile check-in tamamlandı.`);
     notify();
@@ -805,7 +849,9 @@
     const now = Date.now();
     res.status = 'checked_in';
     res.checkedInAt = now;
-    res.sessionEndAt = now + res.duration * 60 * 60 * 1000;
+    if (!res.sessionEndAt || res.sessionEndAt <= now) {
+      res.sessionEndAt = now + res.duration * 60 * 60 * 1000;
+    }
     addAuditLog(state.currentUser?.name || 'Öğrenci', 'checkin', `Masa ${res.deskCode} için kullanım onayı (check-in) verildi.`);
     notify();
     return { ok: true };
@@ -845,7 +891,8 @@
     }
 
     // Pending check-in iptal kuralı: Son 30 dk içinde iptalde kota yanar
-    const forceLateBurn = !!opts.forceLateBurn;
+    const isWithin30Mins = res.sessionStartAt ? (res.sessionStartAt - now) <= 30 * 60 * 1000 : false;
+    const forceLateBurn = !!opts.forceLateBurn || isWithin30Mins;
     if (forceLateBurn) {
       res.status = 'cancelled_late_burn';
       res.effectiveDuration = res.duration;
@@ -1196,6 +1243,8 @@
     registerStudent,
     logout,
     getAuthLockStatus,
+    normalizeHour,
+    getSessionTimestamps,
     formatHourRange,
     isSlotBlockedByCleaning,
     getStudentUsedHours,
