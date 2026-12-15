@@ -246,11 +246,10 @@
     notify();
   }
 
-  // Saat aralığı çakışma kontrolü (00:00 ertesi gece yarısı sırası: 09..23, 00 -> 24)
+  // Saat aralığı çakışma kontrolü (00:00..08:00 ertesi gece yarısı sırası: 09..23, 00->24, 01->25, 02->26...)
   function normalizeHour(h) {
-    if (h === 0) return 24;
-    if (h === 1) return 25;
-    return h;
+    const n = Number(h);
+    return n < 9 ? n + 24 : n;
   }
 
   function hoursOverlap(startA, durA, startB, durB) {
@@ -892,7 +891,7 @@
     return { ok: true };
   }
 
-  // Zamanlayıcı & Lazy Evaluation (SG-02: 15 dk check-in, SG-04: 30 dk mola)
+  // Zamanlayıcı & Lazy Evaluation (SG-02: 15 dk check-in, SG-04: 15 dk mola)
   function processExpirations() {
     const now = Date.now();
     let changed = false;
