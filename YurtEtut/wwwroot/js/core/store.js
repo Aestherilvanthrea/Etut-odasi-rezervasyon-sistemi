@@ -524,7 +524,12 @@
       (c.allDay || hoursOverlap(startHour, duration, c.startHour, c.duration))
     );
     if (closure) {
-      return { status: 'closed', reason: closure.reason || 'Görevli tarafından kapatıldı' };
+      return {
+        status: 'closed',
+        reason: closure.reason || 'Görevli tarafından kapatıldı',
+        closureId: closure.id,
+        closureTargetType: closure.targetType
+      };
     }
 
     // Aktif rezervasyon çakışması
@@ -944,27 +949,34 @@
   }
 
   // Admin: Masa bakım / priz durumu yönetimi (KG-03, SG-05)
-  function toggleDeskMaintenance(hallId, deskId, reason) {
+  function toggleDeskMaintenance(hallId, deskId, reason, opts = {}) {
     const hall = state.halls.find(h => h.id === hallId);
     const desk = hall?.desks.find(d => d.id === deskId);
     if (!desk) return { ok: false };
 
-    desk.maintenanceClosed = !desk.maintenanceClosed;
-    desk.maintenanceReason = desk.maintenanceClosed ? (reason || 'Görevli tarafından bakıma alındı') : '';
+    const hasDeskClosure = state.closures.some(c => c.targetType === 'desk' && c.hallId === hallId && c.deskId === deskId);
+    const shouldReopen = opts.forceOpen || desk.maintenanceClosed || hasDeskClosure;
 
-    let cancelledCount = 0;
-    if (desk.maintenanceClosed) {
-      cancelledCount = cancelOverlappingReservations(
-        r => r.hallId === hallId && r.deskId === deskId,
-        `Masa ${desk.code} yurt görevlisi tarafından bakıma kapatıldığı için randevunuz iptal edildi.`
-      );
-      addAuditLog('Yurt Görevlisi', 'maintenance', `${hall.shortName} · Masa ${desk.code} kapatıldı (${desk.maintenanceReason}). ${cancelledCount > 0 ? cancelledCount + ' randevu iptal edildi.' : ''}`);
-    } else {
+    if (shouldReopen) {
+      desk.maintenanceClosed = false;
+      desk.maintenanceReason = '';
+      state.closures = state.closures.filter(c => !(c.targetType === 'desk' && c.hallId === hallId && c.deskId === deskId));
       addAuditLog('Yurt Görevlisi', 'maintenance', `${hall.shortName} · Masa ${desk.code} tekrar kullanıma açıldı.`);
+      notify();
+      return { ok: true, closed: false, cancelledCount: 0 };
     }
 
+    desk.maintenanceClosed = true;
+    desk.maintenanceReason = reason || 'Görevli tarafından bakıma alındı';
+
+    const cancelledCount = cancelOverlappingReservations(
+      r => r.hallId === hallId && r.deskId === deskId,
+      `Masa ${desk.code} yurt görevlisi tarafından bakıma kapatıldığı için randevunuz iptal edildi.`
+    );
+    addAuditLog('Yurt Görevlisi', 'maintenance', `${hall.shortName} · Masa ${desk.code} kapatıldı (${desk.maintenanceReason}). ${cancelledCount > 0 ? cancelledCount + ' randevu iptal edildi.' : ''}`);
+
     notify();
-    return { ok: true, closed: desk.maintenanceClosed, cancelledCount };
+    return { ok: true, closed: true, cancelledCount };
   }
 
   function toggleDeskOutlet(hallId, deskId) {

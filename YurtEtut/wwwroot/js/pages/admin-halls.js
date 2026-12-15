@@ -18,6 +18,8 @@
 
     const selectedDesk = hall.desks.find(d => d.id === state.ui.adminSelectedDeskId) || hall.desks[0];
     const deskSlot = global.YurtStore.getDeskStatusForSlot(hall.id, selectedDesk.id, todayIso, startHour, duration);
+    const isDeskClosedByClosure = deskSlot.status === 'closed' && deskSlot.closureTargetType === 'desk';
+    const isDeskClosed = selectedDesk.maintenanceClosed || isDeskClosedByClosure;
 
     const html = `
       <div class="page-header">
@@ -116,10 +118,10 @@
             <strong>${selectedDesk.hasOutlet ? '⚡ Prizli Masa' : 'Prizsiz Masa'}</strong>
           </div>
 
-          ${selectedDesk.maintenanceClosed ? `
+          ${isDeskClosed ? `
             <div class="alert-box danger" style="margin:0;">
-              <strong>Bakım Nedeni</strong>
-              <p class="muted-note" style="margin:4px 0 0;">${escapeHtml(selectedDesk.maintenanceReason || 'Bakıma kapatıldı')}</p>
+              <strong>Bakım / Kapatma Nedeni</strong>
+              <p class="muted-note" style="margin:4px 0 0;">${escapeHtml(selectedDesk.maintenanceReason || deskSlot.reason || 'Bakıma kapatıldı')}</p>
             </div>
           ` : ''}
 
@@ -143,7 +145,7 @@
             </div>
           ` : ''}
 
-          ${!selectedDesk.maintenanceClosed ? `
+          ${!isDeskClosed ? `
             <div class="form-group" style="margin:0;">
               <label class="form-label" for="desk-close-reason">Kapatma / Arıza Nedeni</label>
               <input
@@ -158,12 +160,13 @@
 
           <button
             type="button"
-            class="btn ${selectedDesk.maintenanceClosed ? 'btn-success' : 'btn-danger'} btn-full"
+            class="btn ${isDeskClosed ? 'btn-success' : 'btn-danger'} btn-full"
             data-action="admin-toggle-desk"
             data-hall-id="${hall.id}"
             data-desk-id="${selectedDesk.id}"
+            data-force-open="${isDeskClosed ? '1' : '0'}"
           >
-            ${selectedDesk.maintenanceClosed ? '✓ Masayı Tekrar Kullanıma Aç' : '🔧 Masayı Bakıma Kapat (SG-05)'}
+            ${isDeskClosed ? '✓ Masayı Tekrar Kullanıma Aç' : '🔧 Masayı Bakıma Kapat (SG-05)'}
           </button>
 
           <button
@@ -220,7 +223,8 @@
     } else if (action === 'admin-toggle-desk') {
       const reasonEl = document.getElementById('desk-close-reason');
       const reason = reasonEl ? reasonEl.value.trim() : '';
-      const r = global.YurtStore.toggleDeskMaintenance(actionEl.dataset.hallId, actionEl.dataset.deskId, reason);
+      const forceOpen = actionEl.dataset.forceOpen === '1';
+      const r = global.YurtStore.toggleDeskMaintenance(actionEl.dataset.hallId, actionEl.dataset.deskId, reason, { forceOpen });
       if (r.ok) {
         showToast(
           r.closed
