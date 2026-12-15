@@ -6,3 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [assets]
 directory = "YurtEtut/wwwroot"
 binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "STATE_KV"
+id = "12e7c259b04e474698e71d609c56bcc0"

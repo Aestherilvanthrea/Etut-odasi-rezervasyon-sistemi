@@ -206,27 +206,104 @@
     }
   }
 
-  function notify() {
+  let remoteRevision = Number(state.revision) || 0;
+  let syncTimer = null;
+
+  function buildSharedPayload() {
+    const {
+      currentUser: _cu,
+      authSecurity: _as,
+      registeredUsers: _ru,
+      ui: _ui,
+      ...shared
+    } = state;
+    return {
+      ...shared,
+      baseRevision: remoteRevision
+    };
+  }
+
+  function applyRemoteState(remote) {
+    if (!remote || remote.version !== 1 || !Array.isArray(remote.halls)) return;
+    const prevUser = state.currentUser;
+    const prevAuth = state.authSecurity;
+    const prevUi = state.ui;
+    const merged = normalizeState(remote);
+    merged.currentUser = prevUser;
+    merged.authSecurity = prevAuth;
+    merged.ui = prevUi;
+    remoteRevision = Number(remote.revision) || 0;
+    merged.revision = remoteRevision;
+    state = merged;
     saveState();
-    fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) }).catch(() => {});
     listeners.forEach(fn => fn(state));
+  }
+
+  async function flushRemoteSync() {
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    if (!state.currentUser) return;
+
+    try {
+      const response = await fetch('/api/state', {
+        method: 'PUT',
+        keepalive: true,
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildSharedPayload())
+      });
+      if (response.ok) {
+        const data = await response.json().catch(() => null);
+        if (data && typeof data.revision === 'number') {
+          remoteRevision = data.revision;
+          state.revision = remoteRevision;
+          saveState();
+        }
+      } else if (response.status === 409) {
+        const conflict = await response.json().catch(() => null);
+        if (conflict?.state) {
+          applyRemoteState(conflict.state);
+        } else {
+          await hydrateRemote();
+        }
+        if (global.YurtLayout && typeof global.YurtLayout.showToast === 'function') {
+          global.YurtLayout.showToast('Veriler güncellendi, lütfen işlemi tekrar deneyin.', 'info');
+        }
+      }
+    } catch {
+      // Ağ hatasında yerel durum korunur
+    }
+  }
+
+  function notify(opts = {}) {
+    saveState();
+    listeners.forEach(fn => fn(state));
+    if (!state.currentUser) return;
+    if (opts.immediate) {
+      flushRemoteSync();
+    } else {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        flushRemoteSync();
+      }, 300);
+    }
   }
 
   async function hydrateRemote() {
     try {
-      const response = await fetch('/api/state');
+      const response = await fetch('/api/state', { credentials: 'same-origin' });
       if (response.status === 204) {
-        await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+        if (state.currentUser) {
+          await flushRemoteSync();
+        }
         return;
       }
       if (!response.ok) return;
       const remote = await response.json();
-      if (remote && remote.version === 1 && Array.isArray(remote.halls)) {
-        const merged = normalizeState(remote);
-        merged.currentUser = state.currentUser;
-        state = merged;
-        notify();
-      }
+      applyRemoteState(remote);
     } catch (e) {
       console.warn('Sunucu verisi alınamadı; yerel başlangıç verisi kullanılıyor.', e);
     }
@@ -245,12 +322,13 @@
     const prevUser = state.currentUser;
     state = createInitialState();
     state.currentUser = prevUser;
-    notify();
+    notify({ immediate: true });
   }
 
   function updateUI(patch) {
     state.ui = { ...state.ui, ...patch };
-    notify();
+    saveState();
+    listeners.forEach(fn => fn(state));
   }
 
   // Saat aralığı çakışma kontrolü (00:00..08:00 ertesi gece yarısı sırası: 09..23, 00->24, 01->25, 02->26...)
@@ -703,7 +781,7 @@
       `${hall.name} · Masa ${desk.code} (${formatHourRange(startHour, duration)}) için randevun onaylandı. Randevu başlangıcından 15 dk önce hatırlatma gönderilir.`
     );
     addAuditLog(user.name, 'booking', `${hall.shortName} · Masa ${desk.code} (${formatHourRange(startHour, duration)}) rezerve edildi.`);
-    notify();
+    notify({ immediate: true });
 
     return { ok: true, reservation };
   }
@@ -793,7 +871,7 @@
     }
     state.ui.qrFlow = { resId, step: 'success', scannedCode: res.deskCode };
     addAuditLog(state.currentUser?.name || 'Öğrenci', 'checkin', `Masa ${res.deskCode} QR kod ve konum doğrulaması ile check-in tamamlandı.`);
-    notify();
+    notify({ immediate: true });
     return { ok: true, reservation: res };
   }
 
@@ -969,7 +1047,7 @@
       desk.maintenanceReason = '';
       state.closures = state.closures.filter(c => !(c.targetType === 'desk' && c.hallId === hallId && c.deskId === deskId));
       addAuditLog('Yurt Görevlisi', 'maintenance', `${hall.shortName} · Masa ${desk.code} tekrar kullanıma açıldı.`);
-      notify();
+      notify({ immediate: true });
       return { ok: true, closed: false, cancelledCount: 0 };
     }
 
@@ -982,7 +1060,7 @@
     );
     addAuditLog('Yurt Görevlisi', 'maintenance', `${hall.shortName} · Masa ${desk.code} kapatıldı (${desk.maintenanceReason}). ${cancelledCount > 0 ? cancelledCount + ' randevu iptal edildi.' : ''}`);
 
-    notify();
+    notify({ immediate: true });
     return { ok: true, closed: true, cancelledCount };
   }
 
