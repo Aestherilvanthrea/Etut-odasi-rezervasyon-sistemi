@@ -308,21 +308,31 @@
           ` : `
             <form id="manual-code-form" class="card-stack">
               <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="manual-desk-code">Masa Kodu veya QR Kodu</label>
+                <label class="form-label" for="manual-desk-code">Masa Etiket Kodu veya QR Metni</label>
                 <input
                   id="manual-desk-code"
                   name="deskCode"
                   type="text"
                   class="form-input"
                   value="${escapeHtml(uiState.manualCode)}"
-                  placeholder="Örn: YE-A1-${res.deskCode}-... veya ${res.deskCode}"
+                  placeholder="Örn: YE-A1-${res.deskCode}-..."
                   autocomplete="off"
                   required
                 />
                 <span class="muted-note" style="display:block; margin-top:6px;">
-                  Masanın etiketindeki benzersiz kodu (örn. <strong>YE-...</strong>) veya masa numarasını (<strong>${res.deskCode}</strong>) yazarak check-in yapabilirsin.
+                  Masanın üzerindeki etikette yazan benzersiz kodu (örn. <strong>YE-A1-${res.deskCode}-XXXXXX</strong>) girin.
                 </span>
               </div>
+              <label class="toggle-switch-label" style="width:100%; justify-content:space-between; border-style:dashed;">
+                <span style="font-size:0.78rem; color:var(--text-muted);">Demo modu: Kısa masa kodunu (${res.deskCode}) kabul et</span>
+                <input
+                  type="checkbox"
+                  class="toggle-switch-input"
+                  data-action="toggle-plain-qr-demo"
+                  ${global.YurtStore.getState().ui.allowPlainQrDemo ? 'checked' : ''}
+                />
+                <span class="switch-track"></span>
+              </label>
               <button type="submit" class="btn btn-primary btn-full">
                 Kodu Doğrula ve Check-in Yap
               </button>
@@ -382,6 +392,12 @@
   document.addEventListener('input', (e) => {
     if (e.target.id === 'manual-desk-code') {
       uiState.manualCode = e.target.value;
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.dataset.action === 'toggle-plain-qr-demo') {
+      global.YurtStore.updateUI({ allowPlainQrDemo: e.target.checked });
     }
   });
 

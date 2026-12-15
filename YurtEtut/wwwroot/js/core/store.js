@@ -33,8 +33,11 @@
       adminTab: 'overview', // 'overview' | 'halls' | 'closures' | 'qrlabels' | 'sessions' | 'logs'
       adminClosureTab: 'create', // 'create' | 'list'
       adminSelectedHallId: 'hall-a1',
+      adminSelectedDate: todayIso,
+      adminSelectedHour: 19,
       adminDeskViewMode: 'floorplan',
-      adminSelectedDeskId: null
+      adminSelectedDeskId: null,
+      allowPlainQrDemo: false
     };
   }
 
@@ -169,6 +172,9 @@
 
     if (!validDates.has(normalized.ui.selectedDate)) {
       normalized.ui.selectedDate = todayIso;
+    }
+    if (!validDates.has(normalized.ui.adminSelectedDate)) {
+      normalized.ui.adminSelectedDate = todayIso;
     }
 
     if (!raw.seedCleared) {
@@ -853,7 +859,7 @@
   }
 
   // QR Kod + Konum/Wi-Fi Doğrulamalı Check-in (QR-02..QR-05)
-  function verifyQrCheckIn(resId, { scannedCode, locationVerified = true, wifiVerified = true }) {
+  function verifyQrCheckIn(resId, { scannedCode, locationVerified = true, wifiVerified = true, allowPlainCode = false }) {
     const res = state.reservations.find(r => r.id === resId);
     if (!res || res.status !== 'pending_checkin') {
       return { ok: false, message: 'Aktif bekleyen randevu bulunamadı.' };
@@ -889,7 +895,9 @@
     const targetDesk = hall?.desks.find(d => d.id === res.deskId || d.code === res.deskCode);
     const expectedQrCode = targetDesk?.qrCode ? targetDesk.qrCode.toUpperCase() : null;
 
-    // Hem "YURT-ETUT|hall-a1|M08|YE-A1-M08-..." hem "YE-A1-M08-..." hem de manuel "M08" / "8" kodunu destekle
+    // Normal modda yalnızca benzersiz QR payload ("YURT-ETUT|hall|desk|token") veya benzersiz etiket kodu ("YE-...") kabul edilir.
+    // Düz masa kodu ("M03" / "3") yalnızca açıkça demo modu etkinleştirildiğinde kabul edilir.
+    const plainAllowed = !!(allowPlainCode || state.ui?.allowPlainQrDemo);
     let scannedHallId = null;
     let scannedDeskCode = '';
     let scannedQrToken = null;
@@ -903,16 +911,19 @@
 
       const hallOk = scannedHallId === String(res.hallId).toLowerCase();
       const deskOk = scannedDeskCode === res.deskCode.toUpperCase();
-      const tokenOk = !expectedQrCode || !scannedQrToken || scannedQrToken === expectedQrCode;
+      const tokenOk = expectedQrCode ? scannedQrToken === expectedQrCode : true;
       isMatched = hallOk && deskOk && tokenOk;
     } else if (expectedQrCode && rawScanned.toUpperCase() === expectedQrCode) {
       isMatched = true;
       scannedDeskCode = res.deskCode.toUpperCase();
-    } else {
+    } else if (plainAllowed) {
       const upper = rawScanned.toUpperCase();
       const numMatch = upper.match(/^M?(\d{1,2})$/);
       scannedDeskCode = numMatch ? `M${String(Number(numMatch[1])).padStart(2, '0')}` : upper;
       isMatched = scannedDeskCode === res.deskCode.toUpperCase();
+    } else {
+      scannedDeskCode = rawScanned.toUpperCase();
+      isMatched = false;
     }
 
     if (!isMatched) {

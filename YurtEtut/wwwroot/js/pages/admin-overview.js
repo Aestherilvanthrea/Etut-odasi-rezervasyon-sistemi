@@ -11,9 +11,9 @@
     if (!state.currentUser) return;
 
     const dates = global.YurtData.buildDateWindow();
-    const todayIso = dates[0].iso;
-    const refHour = 19;
-    const refDur = 2;
+    const selectedDate = state.ui.adminSelectedDate || dates[0].iso;
+    const refHour = typeof state.ui.adminSelectedHour === 'number' ? state.ui.adminSelectedHour : 19;
+    const refDur = 1;
 
     let totalDesks = 0;
     let totalFree = 0;
@@ -22,7 +22,7 @@
     let totalClosed = 0;
 
     const hallSummaries = state.halls.map(hall => {
-      const s = global.YurtStore.getHallSummary(hall.id, todayIso, refHour, refDur);
+      const s = global.YurtStore.getHallSummary(hall.id, selectedDate, refHour, refDur);
       totalDesks += s.total;
       totalFree += s.available;
       totalOccupied += s.occupied;
@@ -39,9 +39,15 @@
       <div class="page-header">
         <div>
           <h1 class="page-title">Yurt Görevlisi Yönetim Paneli</h1>
-          <p class="page-subtitle">Salon dolulukları, arızalı masa kapatma ve temizlik saatleri yönetimi (KG-03 · SG-05)</p>
+          <p class="page-subtitle">Salon dolulukları (${selectedDate} · ${global.YurtStore.formatHourRange(refHour, refDur)}), arızalı masa kapatma ve temizlik saatleri yönetimi</p>
         </div>
         <div class="controls-cluster">
+          <select id="admin-overview-date" class="form-select" style="width:auto; padding:6px 10px;" aria-label="Tarih seç">
+            ${dates.map(d => `<option value="${d.iso}" ${d.iso === selectedDate ? 'selected' : ''}>${d.dayNum} ${d.monthName}</option>`).join('')}
+          </select>
+          <select id="admin-overview-hour" class="form-select" style="width:auto; padding:6px 10px;" aria-label="Saat seç">
+            ${global.YurtData.TIME_SLOTS.map(s => `<option value="${s.hour}" ${s.hour === refHour ? 'selected' : ''}>${s.label}</option>`).join('')}
+          </select>
           <button type="button" class="btn btn-outline btn-sm" data-action="admin-run-sweep">
             ⏱ Zaman Aşımı Taraması
           </button>
@@ -190,6 +196,14 @@
     } else if (action === 'reset-demo') {
       global.YurtStore.resetDemo();
       showToast('Tüm demo verileri başlangıç durumuna sıfırlandı.', 'success');
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'admin-overview-date') {
+      global.YurtStore.updateUI({ adminSelectedDate: e.target.value });
+    } else if (e.target.id === 'admin-overview-hour') {
+      global.YurtStore.updateUI({ adminSelectedHour: Number(e.target.value) });
     }
   });
 

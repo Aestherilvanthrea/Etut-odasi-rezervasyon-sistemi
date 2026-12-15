@@ -12,12 +12,13 @@
 
     const hall = state.halls.find(h => h.id === state.ui.adminSelectedHallId) || state.halls[0];
     const dates = global.YurtData.buildDateWindow();
-    const todayIso = dates[0].iso;
-    const startHour = 19;
-    const duration = 2;
+    const selectedDate = state.ui.adminSelectedDate || dates[0].iso;
+    const selectedHour = typeof state.ui.adminSelectedHour === 'number' ? state.ui.adminSelectedHour : 19;
+    const duration = 1;
+    const slotLabel = global.YurtStore.formatHourRange(selectedHour, duration);
 
     const selectedDesk = hall.desks.find(d => d.id === state.ui.adminSelectedDeskId) || hall.desks[0];
-    const deskSlot = global.YurtStore.getDeskStatusForSlot(hall.id, selectedDesk.id, todayIso, startHour, duration);
+    const deskSlot = global.YurtStore.getDeskStatusForSlot(hall.id, selectedDesk.id, selectedDate, selectedHour, duration);
     const isDeskClosedByClosure = deskSlot.status === 'closed' && deskSlot.closureTargetType === 'desk';
     const isDeskClosed = selectedDesk.maintenanceClosed || isDeskClosedByClosure;
 
@@ -48,17 +49,28 @@
         </div>
       </div>
 
-      <div class="controls-cluster" style="margin-bottom:16px;">
-        ${state.halls.map(h => `
-          <button
-            type="button"
-            class="btn btn-sm ${h.id === hall.id ? 'btn-primary' : 'btn-outline'}"
-            data-action="admin-select-hall"
-            data-hall-id="${h.id}"
-          >
-            ${escapeHtml(h.shortName)} ${h.maintenanceClosed ? '(Kapalı)' : ''}
-          </button>
-        `).join('')}
+      <div class="desk-toolbar" style="margin-bottom:16px;">
+        <div class="controls-cluster">
+          ${state.halls.map(h => `
+            <button
+              type="button"
+              class="btn btn-sm ${h.id === hall.id ? 'btn-primary' : 'btn-outline'}"
+              data-action="admin-select-hall"
+              data-hall-id="${h.id}"
+            >
+              ${escapeHtml(h.shortName)} ${h.maintenanceClosed ? '(Kapalı)' : ''}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="controls-cluster">
+          <select id="admin-halls-date" class="form-select" style="width:auto; padding:7px 12px;" aria-label="Tarih seç">
+            ${dates.map(d => `<option value="${d.iso}" ${d.iso === selectedDate ? 'selected' : ''}>${d.dayNum} ${d.monthName} (${d.shortDay})</option>`).join('')}
+          </select>
+          <select id="admin-halls-hour" class="form-select" style="width:auto; padding:7px 12px;" aria-label="Saat seç">
+            ${global.YurtData.TIME_SLOTS.map(s => `<option value="${s.hour}" ${s.hour === selectedHour ? 'selected' : ''}>${s.label}</option>`).join('')}
+          </select>
+        </div>
       </div>
 
       <div class="admin-split-grid">
@@ -66,7 +78,7 @@
           <div class="desk-toolbar">
             <div>
               <strong>${escapeHtml(hall.name)}</strong>
-              <div class="muted-note">19:00 - 21:00 görünümü · ${hall.maintenanceClosed ? 'Salon şu an kapalı' : 'Salon aktif'}</div>
+              <div class="muted-note">${selectedDate} · ${slotLabel} görünümü · ${hall.maintenanceClosed ? 'Salon şu an kapalı' : 'Salon aktif'}</div>
             </div>
             <button
               type="button"
@@ -89,8 +101,8 @@
           <div id="admin-desk-map">
             ${renderDeskMap({
               hall,
-              date: todayIso,
-              startHour,
+              date: selectedDate,
+              startHour: selectedHour,
               duration,
               onlyOutlets: false,
               viewMode: state.ui.adminDeskViewMode,
@@ -239,6 +251,14 @@
     } else if (action === 'admin-end-res') {
       global.YurtStore.adminForceEndReservation(actionEl.dataset.resId);
       showToast('Öğrenci oturumu sonlandırıldı ve masa boşa çıkarıldı.', 'info');
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'admin-halls-date') {
+      global.YurtStore.updateUI({ adminSelectedDate: e.target.value });
+    } else if (e.target.id === 'admin-halls-hour') {
+      global.YurtStore.updateUI({ adminSelectedHour: Number(e.target.value) });
     }
   });
 
