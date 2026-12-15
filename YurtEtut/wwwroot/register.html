@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kayıt Ol · Yurt Etüt Randevu Sistemi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main class="auth-wrapper">
+    <div class="auth-container">
+      <div id="auth-logo-wrap" class="auth-logo-wrap"></div>
+
+      <h1 class="auth-heading">Kayıt Ol</h1>
+      <p class="auth-sub">Öğrenci bilgilerinle yeni etüt randevu hesabı oluştur</p>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label class="form-label" for="reg-name">Ad Soyad</label>
+          <input
+            id="reg-name"
+            name="name"
+            type="text"
+            class="form-input"
+            placeholder="Örn: Zeynep Yılmaz"
+            autocomplete="name"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-student-no">Öğrenci Numarası</label>
+          <input
+            id="reg-student-no"
+            name="studentNo"
+            type="text"
+            class="form-input"
+            placeholder="Örn: 250710123"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="reg-block">Yurt Bloğu</label>
+            <select id="reg-block" name="block" class="form-select">
+              <option value="A Blok">A Blok</option>
+              <option value="B Blok">B Blok</option>
+              <option value="C Blok">C Blok</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-room">Oda No</label>
+            <input
+              id="reg-room"
+              name="room"
+              type="text"
+              class="form-input"
+              placeholder="Örn: 204"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-password">Şifre</label>
+          <div class="input-box">
+            <input
+              id="reg-password"
+              name="password"
+              type="password"
+              class="form-input"
+              placeholder="En az 6 karakter"
+              style="padding-right: 44px;"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+            <button
+              type="button"
+              class="input-eye-btn"
+              data-toggle-pw="reg-password"
+              aria-label="Şifreyi göster/gizle"
+            >👁️</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-password-confirm">Şifre Tekrar</label>
+          <div class="input-box">
+            <input
+              id="reg-password-confirm"
+              name="passwordConfirm"
+              type="password"
+              class="form-input"
+              placeholder="Şifreni tekrar gir"
+              style="padding-right: 44px;"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+            <button
+              type="button"
+              class="input-eye-btn"
+              data-toggle-pw="reg-password-confirm"
+              aria-label="Şifreyi göster/gizle"
+            >👁️</button>
+          </div>
+        </div>
+
+        <div id="reg-error-box" class="auth-error-msg" role="alert" hidden>
+          <span>⚠️</span>
+          <span id="reg-error-text"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Hesap Oluştur ve Giriş Yap
+        </button>
+      </form>
+
+      <div class="auth-footer-link">
+        <span>Zaten hesabın var mı?</span>
+        <a href="index.html">Giriş Yap</a>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/core/data.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/components/floorplan.js"></script>
+  <script src="js/core/layout.js"></script>
+  <script src="js/pages/register.js"></script>
+</body>
+</html>

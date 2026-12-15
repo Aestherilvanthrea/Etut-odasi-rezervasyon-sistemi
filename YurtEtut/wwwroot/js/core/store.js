@@ -44,6 +44,7 @@
     return {
       version: 1,
       currentUser: null,
+      registeredUsers: [], // Kayıt ekranından oluşturulan öğrenci hesapları
       authSecurity: {}, // { [username]: { failedAttempts: number, lockedUntil: number|null } }
       halls: clone(global.YurtData.INITIAL_HALLS),
       reservations: global.YurtData.buildSeedReservations(todayIso),
@@ -122,6 +123,7 @@
       ...fallback,
       ...raw,
       currentUser: raw.currentUser ?? null,
+      registeredUsers: Array.isArray(raw.registeredUsers) ? raw.registeredUsers : [],
       authSecurity: raw.authSecurity && typeof raw.authSecurity === 'object' ? raw.authSecurity : {},
       halls: Array.isArray(raw.halls) ? raw.halls : fallback.halls,
       reservations: Array.isArray(raw.reservations) ? raw.reservations : fallback.reservations,
@@ -285,18 +287,42 @@
     }
 
     let found = null;
-    try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanUser, password })
-      });
-      if (response.ok) {
-        const data = await response.json();
-        found = data?.user ?? null;
+    const registeredList = Array.isArray(state.registeredUsers) ? state.registeredUsers : [];
+    const localMatch = registeredList.find(
+      u => String(u.username || '').toLowerCase() === cleanUser.toLowerCase() && u.password === password
+    );
+
+    if (localMatch) {
+      const { password: _removed, ...safeUser } = localMatch;
+      found = safeUser;
+    } else {
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: cleanUser, password })
+        });
+        if (response.ok) {
+          const data = await response.json();
+          found = data?.user ?? null;
+        } else if (response.status === 404 || response.status >= 500) {
+          const demoMatch = (global.YurtData?.DEMO_USERS || []).find(
+            u => u.username.toLowerCase() === cleanUser.toLowerCase() && u.password === password
+          );
+          if (demoMatch) {
+            const { password: _removed, ...safeUser } = demoMatch;
+            found = safeUser;
+          }
+        }
+      } catch (e) {
+        const demoMatch = (global.YurtData?.DEMO_USERS || []).find(
+          u => u.username.toLowerCase() === cleanUser.toLowerCase() && u.password === password
+        );
+        if (demoMatch) {
+          const { password: _removed, ...safeUser } = demoMatch;
+          found = safeUser;
+        }
       }
-    } catch (e) {
-      return { ok: false, message: 'Backend sunucusuna bağlanılamadı.' };
     }
 
     if (!found) {
@@ -334,6 +360,66 @@
       state.ui.adminTab = 'overview';
     }
     addAuditLog(found.name, 'auth', `${found.role === 'admin' ? 'Yurt Görevlisi' : 'Öğrenci'} sisteme giriş yaptı.`);
+    notify();
+    return { ok: true, user: state.currentUser };
+  }
+
+  function registerStudent({ name, studentNo, block, password }) {
+    const cleanName = String(name || '').trim();
+    const cleanNo = String(studentNo || '').trim();
+    const cleanBlock = String(block || '').trim();
+    const cleanPass = String(password || '');
+
+    if (cleanName.length < 3) {
+      return { ok: false, message: 'Ad soyad en az 3 karakter olmalıdır.' };
+    }
+    if (!/^[a-zA-Z0-9]{4,20}$/.test(cleanNo)) {
+      return { ok: false, message: 'Öğrenci numarası 4-20 karakter arasında harf veya rakam olmalıdır.' };
+    }
+    if (cleanPass.length < 6) {
+      return { ok: false, message: 'Şifre en az 6 karakter olmalıdır.' };
+    }
+
+    const demoUsers = global.YurtData?.DEMO_USERS || [];
+    const registered = Array.isArray(state.registeredUsers) ? state.registeredUsers : [];
+    const exists = [...demoUsers, ...registered].some(
+      u => String(u.username || '').toLowerCase() === cleanNo.toLowerCase()
+    );
+    if (exists) {
+      return { ok: false, message: 'Bu öğrenci numarası ile zaten bir hesap kayıtlı.' };
+    }
+
+    const parts = cleanName.split(/\s+/).filter(Boolean);
+    const initials = parts.length >= 2
+      ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+      : cleanName.slice(0, 2).toUpperCase();
+
+    const newUser = {
+      id: `stu-${Date.now()}`,
+      role: 'student',
+      username: cleanNo,
+      password: cleanPass,
+      name: cleanName,
+      initials,
+      studentNo: cleanNo,
+      block: cleanBlock || 'A Blok'
+    };
+
+    if (!Array.isArray(state.registeredUsers)) state.registeredUsers = [];
+    state.registeredUsers.push(newUser);
+
+    const { password: _removed, ...safeUser } = newUser;
+    state.currentUser = clone(safeUser);
+    state.ui.studentTab = 'home';
+    state.ui.bookingStep = 'halls';
+
+    pushNotification(
+      safeUser.id,
+      'info',
+      'Hoş Geldin! · Günlük 4 Saat Kota',
+      'Hesabın oluşturuldu. Tek seferde en fazla 2 saat, günde toplam 4 saat etüt masası rezerve edebilirsin.'
+    );
+    addAuditLog(safeUser.name, 'auth', `Yeni öğrenci kaydı oluşturuldu (${cleanNo}).`);
     notify();
     return { ok: true, user: state.currentUser };
   }
@@ -631,17 +717,39 @@
       };
     }
 
-    const cleanScanned = String(scannedCode || '').trim().toUpperCase();
-    if (cleanScanned !== res.deskCode.toUpperCase()) {
-      state.ui.qrFlow = { resId, step: 'wrong_desk', scannedCode: cleanScanned || 'M08' };
-      addAuditLog(state.currentUser?.name || 'Öğrenci', 'qr_wrong_desk', `Yanlış masa QR okutuldu (Beklenen: ${res.deskCode}, Okutulan: ${cleanScanned || 'M08'}).`);
+    const rawScanned = String(scannedCode || '').trim();
+    if (!rawScanned) {
+      return { ok: false, message: 'Lütfen geçerli bir QR kodu veya masa kodu girin.' };
+    }
+
+    // Hem "YURT-ETUT|hall-a1|M08" formatını hem de manuel "M08" / "8" kodunu destekle
+    let scannedHallId = null;
+    let scannedDeskCode = '';
+
+    if (rawScanned.toUpperCase().startsWith('YURT-ETUT|')) {
+      const parts = rawScanned.split('|');
+      scannedHallId = (parts[1] || '').trim().toLowerCase();
+      scannedDeskCode = (parts[2] || '').trim().toUpperCase();
+    } else {
+      const upper = rawScanned.toUpperCase();
+      const numMatch = upper.match(/^M?(\d{1,2})$/);
+      scannedDeskCode = numMatch ? `M${String(Number(numMatch[1])).padStart(2, '0')}` : upper;
+    }
+
+    const hallMismatch = scannedHallId && scannedHallId !== String(res.hallId).toLowerCase();
+    const deskMismatch = scannedDeskCode !== res.deskCode.toUpperCase();
+
+    if (hallMismatch || deskMismatch) {
+      const displayCode = scannedHallId ? `${scannedHallId.toUpperCase()} / ${scannedDeskCode}` : scannedDeskCode;
+      state.ui.qrFlow = { resId, step: 'wrong_desk', scannedCode: displayCode };
+      addAuditLog(state.currentUser?.name || 'Öğrenci', 'qr_wrong_desk', `Yanlış masa QR okutuldu (Beklenen: ${res.deskCode}, Okutulan: ${displayCode}).`);
       notify();
       return {
         ok: false,
         code: 'WRONG_DESK',
         expected: res.deskCode,
-        scanned: cleanScanned || 'M08',
-        message: `Rezerve ettiğiniz masa: ${res.deskCode}, okutulan masa: ${cleanScanned || 'M08'}.`
+        scanned: displayCode,
+        message: `Rezerve ettiğiniz masa: ${res.deskCode}, okutulan masa: ${displayCode}.`
       };
     }
 
@@ -1018,6 +1126,7 @@
     resetDemo,
     updateUI,
     login,
+    registerStudent,
     logout,
     getAuthLockStatus,
     formatHourRange,

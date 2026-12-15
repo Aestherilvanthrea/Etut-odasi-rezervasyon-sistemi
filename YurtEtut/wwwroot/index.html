@@ -3,26 +3,103 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yurt Etüt Randevu Sistemi</title>
+  <title>Giriş Yap · Yurt Etüt Randevu Sistemi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div id="app" class="app-root"></div>
+  <main class="auth-wrapper">
+    <div class="auth-container">
+      <div id="auth-logo-wrap" class="auth-logo-wrap"></div>
 
-  <!-- Toast / Bildirim Alanı -->
+      <h1 class="auth-heading">Giriş Yap</h1>
+      <p id="auth-sub" class="auth-sub">Öğrenci numaran ve şifrenle giriş yap</p>
+
+      <div class="role-switch-tabs" role="tablist">
+        <button type="button" class="role-switch-btn active" data-role="student">
+          🎓 Öğrenci
+        </button>
+        <button type="button" class="role-switch-btn" data-role="admin">
+          🛡️ Yurt Görevlisi
+        </button>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label id="auth-username-label" class="form-label" for="auth-username">Öğrenci numarası</label>
+          <input
+            id="auth-username"
+            name="username"
+            type="text"
+            class="form-input"
+            value="240710666"
+            placeholder="240710666"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="auth-password">Şifre</label>
+          <div class="input-box">
+            <input
+              id="auth-password"
+              name="password"
+              type="password"
+              class="form-input"
+              placeholder="••••••••"
+              style="padding-right: 44px;"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-pw-btn"
+              class="input-eye-btn"
+              aria-label="Şifreyi göster/gizle"
+            >👁️</button>
+          </div>
+        </div>
+
+        <div id="auth-error-box" class="auth-error-msg" role="alert" hidden>
+          <span>⚠️</span>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">
+          Giriş Yap
+        </button>
+      </form>
+
+      <div class="auth-footer-link">
+        <span>Hesabın yok mu?</span>
+        <a href="register.html">Kayıt Ol</a>
+      </div>
+
+      <div class="demo-quick-box">
+        <div class="demo-quick-title">Hızlı Demo Girişi (Sunum İçin)</div>
+        <div class="demo-quick-grid">
+          <button type="button" class="demo-chip-btn" data-quick-user="240710666" data-quick-pass="123456">
+            <strong>🎓 Öğrenci (240710666)</strong>
+            <span>Şifre: 123456</span>
+          </button>
+          <button type="button" class="demo-chip-btn" data-quick-user="gorevli" data-quick-pass="admin123">
+            <strong>🛡️ Yurt Görevlisi</strong>
+            <span>gorevli / admin123</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- Modallar -->
-  <div id="modal-root" class="modal-root" hidden></div>
-
-  <script src="js/data.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/floorplan.js"></script>
-  <script src="js/student.js"></script>
-  <script src="js/admin.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/core/data.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/components/floorplan.js"></script>
+  <script src="js/core/layout.js"></script>
+  <script src="js/pages/login.js"></script>
 </body>
 </html>
